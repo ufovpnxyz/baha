@@ -1,5 +1,7 @@
 package com.cashu.me.ui.components
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,7 +37,7 @@ fun UnitPickerSheet(
     selectedUnit: String,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
-    title: String = "Choose unit",
+    title: String = bahaString(R.string.ui_choose_unit),
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val dismiss = rememberSheetDismissAction(sheetState)
@@ -54,8 +56,12 @@ fun UnitPickerSheet(
             ) {
                 FlowSheetTitle(title = title)
                 units.forEach { unit ->
-                    val code = unit.uppercase()
-                    val displayName = CurrencyRegistry.currencyForMintUnit(unit).displayName
+                    val code = walletUnitLabel(unit)
+                    val displayName = if (code != unit.uppercase()) {
+                        code
+                    } else {
+                        CurrencyRegistry.currencyForMintUnit(unit).displayName
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -81,7 +87,7 @@ fun UnitPickerSheet(
                         if (unit == selectedUnit) {
                             Icon(
                                 imageVector = Icons.Filled.Check,
-                                contentDescription = "Selected",
+                                contentDescription = bahaString(R.string.ui_selected),
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(CashuTheme.spacing.loose),
                             )

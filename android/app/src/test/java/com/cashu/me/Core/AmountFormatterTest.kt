@@ -63,6 +63,25 @@ class AmountFormatterTest {
     }
 
     @Test
+    fun rialPrimaryAndFeeUseRialWhileSecondaryUsesSatoshis() {
+        val persian = AmountFormatter(Locale.forLanguageTag("fa-IR"))
+        val price = 140_000_000_000.0
+        val display = persian.displayText(1_000, "fiat", true, price, RialCurrency, true)
+
+        assertEquals("ریال ۱٬۴۰۰٬۰۰۰", display.primary)
+        assertEquals("₿۱٬۰۰۰", display.secondary)
+        assertEquals("ریال ۱٬۴۰۰", persian.formatDisplayFee(1, "sat", RialCurrency, price))
+        assertEquals("₿۱", persian.formatDisplayFee(1, "sat", null, null))
+    }
+
+    @Test
+    fun dollarFeesShowSubCentThresholdAndUnknownRatesStayUnknown() {
+        assertEquals("$0.00045", formatter.formatDisplayFee(1, "sat", DollarCurrency, 45_000.0))
+        assertEquals("—", formatter.formatDisplayFee(1, "sat", DollarCurrency, null))
+        assertEquals("$0.00", formatter.displayText(0, "fiat", true, 45_000.0, DollarCurrency, true).primary)
+    }
+
+    @Test
     fun satsPrimaryShowsFiatAsSecondaryWhenPriceIsAvailable() {
         val display = formatter.displayText(
             amountSats = 100_000_000,
@@ -101,9 +120,39 @@ class AmountFormatterTest {
     }
 
     @Test
-    fun formatFiatHidesSubCentAmounts() {
-        // 49 sats at $20k/BTC = $0.0098 — sub-cent conversions are never shown.
-        assertNull(formatter.formatFiat(amountSats = 49, btcPrice = 20_000.0, currencyCode = "USD"))
+    fun formatFiatShowsSubCentDollarsWithoutRoundingToZero() {
+        assertEquals("$0.0098", formatter.formatFiat(49, 20_000.0, DollarCurrency))
+        assertEquals("<$0.000001", formatter.formatFiat(1, 10.0, DollarCurrency))
+    }
+
+    @Test
+    fun persianUsdActivityKeepsCentsAndShowsSymbolUnderneath() {
+        val persian = AmountFormatter(Locale.forLanguageTag("fa-IR"))
+        val regular = persian.displayText(1_112, "fiat", true, 43_000.0, DollarCurrency, true)
+        val subcent = persian.displayText(1, "fiat", true, 43_000.0, DollarCurrency, true)
+
+        assertEquals("$۰٫۴۸", regular.primary)
+        assertEquals("₿۱٬۱۱۲", regular.secondary)
+        assertEquals("$۰٫۰۰۰۴۳", subcent.primary)
+        assertEquals("₿۱", subcent.secondary)
+    }
+
+    @Test
+    fun persianAmountsRetainAllDigitsForRialDollarAndSats() {
+        val persian = AmountFormatter(Locale.forLanguageTag("fa-IR"))
+
+        assertEquals("₿۹٬۸۷۶٬۵۴۳٬۲۱۰", persian.formatWalletSats(9_876_543_210L, useBitcoinSymbol = true))
+        assertEquals("ریال ۱۳٬۳۳۳٬۳۳۳٬۳۳۳٬۵۰۰", persian.fiatParts(9_876_543_210L, 135_000_000_000.0, RialCurrency)?.joined)
+        assertEquals("$۹٬۸۷۶٬۵۴۳٬۲۱۰٫۰۰", persian.fiatParts(9_876_543_210_000L, 100_000.0, DollarCurrency)?.joined)
+    }
+
+    @Test
+    fun rialPrefixIsPreservedForKeypadAndReceiptHero() {
+        val persian = AmountFormatter(Locale.forLanguageTag("fa-IR"))
+
+        assertEquals("ریال ۱٬۵۰۰", persian.entryFiatDisplay("1500", RialCurrency))
+        assertEquals(AmountParts.Affix.Prefix("ریال", " "), AmountParts.parse("ریال ۱٬۵۰۰").affix)
+        assertEquals("ریال ۱٬۵۰۰", AmountParts.parse("ریال ۱٬۵۰۰").joined)
     }
 
     @Test
@@ -199,8 +248,8 @@ class AmountFormatterTest {
     }
 
     @Test
-    fun fiatPartsHideSubCentAmountsLikeFormatFiat() {
-        assertNull(formatter.fiatParts(amountSats = 49, btcPrice = 20_000.0, currencyCode = "USD"))
+    fun fiatPartsMatchSubCentDollarDisplay() {
+        assertEquals("$0.0098", formatter.fiatParts(amountSats = 49, btcPrice = 20_000.0, currencyCode = "USD")?.joined)
         assertNull(formatter.fiatParts(amountSats = 1_000, btcPrice = null, currencyCode = "USD"))
     }
 

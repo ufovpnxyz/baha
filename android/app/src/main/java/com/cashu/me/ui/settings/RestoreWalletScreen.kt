@@ -1,5 +1,8 @@
 package com.cashu.me.ui.settings
 
+import com.cashu.me.Core.bahaString
+import com.cashu.me.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -64,7 +67,7 @@ fun RestoreWalletScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Restore", style = MaterialTheme.typography.titleMedium) },
+                title = { Text(stringResource(R.string.ui_restore), style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     // Forward-only on progress (iOS hides the back chevron).
                     if (step !is InAppRestoreStep.Progress) {
@@ -84,9 +87,9 @@ fun RestoreWalletScreen(
                             ToolbarIcon(
                                 Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = if (step is InAppRestoreStep.Seed) {
-                                    "Back"
+                                    bahaString(R.string.ui_back)
                                 } else {
-                                    "Back to seed phrase"
+                                    bahaString(R.string.ui_back_to_seed_phrase)
                                 },
                             )
                         }

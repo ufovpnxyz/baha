@@ -1,5 +1,7 @@
 package com.cashu.me.ui.components
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -25,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -131,7 +132,7 @@ fun BalanceDisplay(
             scale = AmountScale.Hero,
             modifier = primaryClickModifier,
             rollDigits = true,
-            accessibilityPrefix = "Balance",
+            accessibilityPrefix = bahaString(R.string.ui_balance),
             accessibilityLabel = HomeBalanceCycle.HiddenLabel.takeIf { hidden },
         )
         val statusLine: BalanceStatusLine = when {
@@ -178,8 +179,9 @@ fun BalanceDisplay(
                     is BalanceStatusLine.Delta ->
                         // Quiet monochrome beat — no green, no checkmark, no bounce:
                         // the rolling balance above is the primary signal.
-                        Text(
-                            text = AnnotatedString(line.text).withLoweredHiddenDigits(CashuTheme.fonts),
+                        AmountText(
+                            text = line.text,
+                            animated = false,
                             style = MaterialTheme.typography.titleMedium
                                 .withMonoDigits()
                                 .copy(fontWeight = FontWeight.SemiBold),

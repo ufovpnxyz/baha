@@ -1,5 +1,8 @@
 package com.cashu.me.ui.settings
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import com.cashu.me.Core.Wallet.ActionErrorMessages
@@ -81,7 +84,7 @@ fun DeviceKeyDetailScreen(
                 title = { Text(displayName, style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = bahaString(R.string.ui_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -103,16 +106,16 @@ fun DeviceKeyDetailScreen(
                 status = if (isUsable) KeyCardStatus.DeviceOnly else KeyCardStatus.RepairRequired,
                 actions = if (isUsable) {
                     listOf(
-                        KeyCardAction("Show QR", Icons.Outlined.QrCode) {
+                        KeyCardAction(bahaString(R.string.ui_show_qr_short), Icons.Outlined.QrCode) {
                             activeQr = P2PKKeyDisplay.canonical(key.publicKey)
                         },
-                        KeyCardAction("Back up key", Icons.Outlined.Key) {
+                        KeyCardAction(bahaString(R.string.ui_back_up_key), Icons.Outlined.Key) {
                             showPrivateKeyBackup = true
                         },
                     )
                 } else {
                     listOf(
-                        KeyCardAction("Repair key", Icons.Outlined.FileDownload) {
+                        KeyCardAction(bahaString(R.string.ui_repair_key), Icons.Outlined.FileDownload) {
                             actionError = null
                             showRepair = true
                         },
@@ -124,8 +127,7 @@ fun DeviceKeyDetailScreen(
 
             if (!isUsable) {
                 InlineNotice(
-                    text = "This key's encrypted private key is unavailable. Import its nsec to " +
-                        "repair it before sharing the public key or receiving locked ecash.",
+                    text = bahaString(R.string.ui_nsec_encrypted_key_unavailable),
                     modifier = Modifier.padding(
                         horizontal = CashuTheme.spacing.comfortable,
                         vertical = CashuTheme.spacing.snug,
@@ -146,7 +148,7 @@ fun DeviceKeyDetailScreen(
             }
 
             Spacer(Modifier.height(CashuTheme.spacing.default))
-            SectionHeader("Name")
+            SectionHeader(stringResource(R.string.ui_name))
             CashuTextField(
                 value = nameText,
                 onValueChange = {
@@ -156,7 +158,7 @@ fun DeviceKeyDetailScreen(
                             actionError = ActionErrorMessages.message(error, ActionErrorMessages.Context.KeyRename)
                         }
                 },
-                label = "Add a name",
+                label = bahaString(R.string.ui_add_a_name),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = CashuTheme.spacing.comfortable),
@@ -166,7 +168,7 @@ fun DeviceKeyDetailScreen(
             Spacer(Modifier.height(CashuTheme.spacing.section))
             DestructiveTextButton(
                 context = TextButtonContext.Screen,
-                text = "Remove Key",
+                text = bahaString(R.string.ui_remove_key),
                 onClick = { showRemoveConfirm = true },
                 modifier = Modifier.padding(horizontal = CashuTheme.spacing.comfortable),
             )
@@ -179,11 +181,11 @@ fun DeviceKeyDetailScreen(
     }
 
     activeQr?.let { content ->
-        QrDetailSheet(title = "Key", content = content, onDismiss = { activeQr = null })
+        QrDetailSheet(title = bahaString(R.string.ui_key), content = content, onDismiss = { activeQr = null })
     }
     if (showPrivateKeyBackup) {
         PrivateKeyRevealSheet(
-            title = "Back up key",
+            title = bahaString(R.string.ui_back_up_key),
             loadNsec = {
                 settingsManager.p2pkPrivateKeyHex(key.id)
                     ?.let(P2PKKeyDisplay::nsec)
@@ -200,9 +202,9 @@ fun DeviceKeyDetailScreen(
     }
     if (showRemoveConfirm) {
         ActionConfirmationSheet(
-            title = "Remove this key?",
-            message = "Ecash locked to this key can only be claimed with it. This cannot be undone.",
-            actionLabel = "Remove Key",
+            title = bahaString(R.string.ui_remove_this_key),
+            message = bahaString(R.string.ui_ecash_locked_to_this_key_can_only_be_claimed_with_it_this_cannot),
+            actionLabel = bahaString(R.string.ui_remove_key),
             destructive = true,
             onConfirm = {
                 showRemoveConfirm = false

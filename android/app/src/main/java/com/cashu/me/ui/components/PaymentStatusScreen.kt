@@ -1,5 +1,8 @@
 package com.cashu.me.ui.components
 
+import com.cashu.me.ui.theme.withMonoDigits
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -127,6 +130,7 @@ fun PaymentStatusScreen(
     // while [onSuccessAction] is non-null.
     successActionLabel: String? = null,
     onSuccessAction: (() -> Unit)? = null,
+    successSecondaryAmount: String? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     val walletHaptics = rememberWalletHaptics()
@@ -272,7 +276,7 @@ fun PaymentStatusScreen(
                                     // check yet.
                                     StatusCircleGlyph(
                                         kind = StatusGlyphKind.Pending,
-                                        contentDescription = "Pending",
+                                        contentDescription = bahaString(R.string.ui_pending),
                                         tint = CashuTheme.colors.pending,
                                         modifier = Modifier.size(StatusGlyphSize),
                                     )
@@ -304,7 +308,7 @@ fun PaymentStatusScreen(
                                     )
                                     StatusCircleGlyph(
                                         kind = StatusGlyphKind.Success,
-                                        contentDescription = "Success",
+                                        contentDescription = bahaString(R.string.ui_success),
                                         tint = CashuTheme.colors.received,
                                         modifier = Modifier
                                             .size(StatusGlyphSize)
@@ -323,7 +327,7 @@ fun PaymentStatusScreen(
                                     // Unconfirmed, not failed: the pending clock.
                                     StatusCircleGlyph(
                                         kind = StatusGlyphKind.Pending,
-                                        contentDescription = "Pending",
+                                        contentDescription = bahaString(R.string.ui_pending),
                                         tint = CashuTheme.colors.pending,
                                         modifier = Modifier.size(StatusGlyphSize),
                                     )
@@ -332,14 +336,14 @@ fun PaymentStatusScreen(
                                     // entering like the failure X: no bounce.
                                     Icon(
                                         imageVector = Icons.Rounded.Warning,
-                                        contentDescription = "Warning",
+                                        contentDescription = bahaString(R.string.ui_warning),
                                         tint = CashuTheme.colors.onPendingContainer,
                                         modifier = Modifier.size(StatusGlyphSize),
                                     )
                                 } else {
                                     StatusCircleGlyph(
                                         kind = StatusGlyphKind.Failure,
-                                        contentDescription = "Failed",
+                                        contentDescription = bahaString(R.string.ui_failed),
                                         tint = failureTint,
                                         modifier = Modifier.size(StatusGlyphSize),
                                     )
@@ -393,6 +397,7 @@ fun PaymentStatusScreen(
                                 amount = successAmount?.takeIf {
                                     phase == PaymentStatusPhase.Success && !settlementPending && it.isNotBlank()
                                 },
+                                secondaryAmount = successSecondaryAmount,
                                 processingDetail = detail.takeIf {
                                     fadesProcessingDetail && phase == PaymentStatusPhase.Processing
                                 },
@@ -411,9 +416,17 @@ fun PaymentStatusScreen(
                                         scale = AmountScale.Hero,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         animated = false,
-                                        accessibilityPrefix = "Amount",
+                                        accessibilityPrefix = bahaString(R.string.ui_amount),
                                         modifier = Modifier.padding(horizontal = CashuTheme.spacing.page),
                                     )
+                                    subline.secondaryAmount?.let { secondary ->
+                                        AmountText(
+                                            text = secondary,
+                                            style = MaterialTheme.typography.bodyLarge.withMonoDigits(),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
+                                    }
                                 } else {
                                     Spacer(Modifier.height(CashuTheme.spacing.snug))
                                     Text(
@@ -490,7 +503,11 @@ fun PaymentStatusScreen(
  * processing detail is carried only when the caller opts into fading it, so it
  * keys the transition; otherwise the line reads the current detail as before.
  */
-private data class StatusSubline(val amount: String?, val processingDetail: String?)
+private data class StatusSubline(
+    val amount: String?,
+    val secondaryAmount: String?,
+    val processingDetail: String?,
+)
 
 private enum class StatusGlyphKind { Success, Failure, Pending }
 

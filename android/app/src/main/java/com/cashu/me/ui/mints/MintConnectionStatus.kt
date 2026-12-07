@@ -1,5 +1,8 @@
 package com.cashu.me.ui.mints
 
+import com.cashu.me.Core.bahaString
+import com.cashu.me.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,7 +51,7 @@ internal fun MintConnectionStatus(
             ) {
                 Icon(Icons.Outlined.Public, contentDescription = null,
                     modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Connection", style = MaterialTheme.typography.bodyLarge,
+                Text(stringResource(R.string.ui_connection), style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -59,7 +62,7 @@ internal fun MintConnectionStatus(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(
-                    text = if (checking && showsRecovery) "Refreshing" else connection.label,
+                    text = if (checking && showsRecovery) bahaString(R.string.ui_refreshing) else connection.label,
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (connection == MintConnectionState.Online) MaterialTheme.colorScheme.onSurface
                         else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -91,9 +94,9 @@ internal fun MintConnectionStatus(
 @Composable
 private fun RecoveryText(modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text("Couldn't refresh mint information.", style = MaterialTheme.typography.bodySmall,
+        Text(stringResource(R.string.ui_couldn_t_refresh_mint_information), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Showing saved information.", style = MaterialTheme.typography.bodySmall,
+        Text(stringResource(R.string.ui_showing_saved_information), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -111,7 +114,7 @@ private fun RetryButton(checking: Boolean, onRetry: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(
-                text = if (checking) "Checking…" else "Retry",
+                text = if (checking) bahaString(R.string.ui_checking) else bahaString(R.string.ui_retry),
                 color = if (checking) MaterialTheme.colorScheme.onSurfaceVariant
                     else MaterialTheme.colorScheme.onSurface,
             )

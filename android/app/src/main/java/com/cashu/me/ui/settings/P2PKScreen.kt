@@ -1,5 +1,9 @@
 package com.cashu.me.ui.settings
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import com.cashu.me.Core.localizedDigits
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -69,15 +73,15 @@ fun P2PKScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Locked Ecash", style = MaterialTheme.typography.titleMedium) },
+                title = { Text(stringResource(R.string.ui_locked_ecash), style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = bahaString(R.string.ui_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { showExplainer = true }) {
-                        ToolbarIcon(Icons.Outlined.Info, contentDescription = "How locking works")
+                        ToolbarIcon(Icons.Outlined.Info, contentDescription = bahaString(R.string.ui_how_locking_works))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -93,7 +97,7 @@ fun P2PKScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             Text(
-                text = "Lock ecash to a key so only its holder can claim it — even if the token is intercepted in transit.",
+                text = bahaString(R.string.ui_lock_ecash_to_a_key_so_only_its_holder_can_claim_it_even_if_the_t),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(
@@ -103,14 +107,14 @@ fun P2PKScreen(
             )
             Spacer(Modifier.height(CashuTheme.spacing.default))
 
-            SectionHeader("Your key")
+            SectionHeader(stringResource(R.string.ui_your_key_2))
             if (primaryKey != null) {
                 KeyCard(
-                    title = "Your key",
+                    title = bahaString(R.string.ui_your_key_2),
                     pubkey = primaryKey.publicKey,
                     status = KeyCardStatus.SeedBacked,
                     actions = listOf(
-                        KeyCardAction("Show QR", Icons.Outlined.QrCode) {
+                        KeyCardAction(bahaString(R.string.ui_show_qr_short), Icons.Outlined.QrCode) {
                             val locked = LockedReceiveRequest.build(nostrService, settingsManager)
                             activeQr = if (locked != null) {
                                 QrPayload("Receive Locked Ecash", locked)
@@ -119,7 +123,7 @@ fun P2PKScreen(
                                 QrPayload("Your Key", P2PKKeyDisplay.canonical(primaryKey.publicKey))
                             }
                         },
-                        KeyCardAction("Reveal key", Icons.Outlined.Visibility) {
+                        KeyCardAction(bahaString(R.string.ui_reveal_key), Icons.Outlined.Visibility) {
                             showPrivateKeyBackup = true
                         },
                     ),
@@ -127,28 +131,27 @@ fun P2PKScreen(
                 )
             } else {
                 Text(
-                    text = "Your key appears once your wallet finishes setting up.",
+                    text = bahaString(R.string.ui_your_key_appears_once_your_wallet_finishes_setting_up),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = CashuTheme.spacing.comfortable),
                 )
             }
             SettingsFooterText(
-                "Show your QR or share this key, and anyone can send you locked ecash. " +
-                    "The key comes from your seed phrase, so only you can claim it.",
+                bahaString(R.string.ui_locked_ecash_qr_help),
             )
 
-            SectionHeader("When sending")
+            SectionHeader(stringResource(R.string.ui_when_sending))
             ToggleRow(
-                title = "Quick lock to my key",
-                subtitle = "Show a \u201CLock to my key\u201D shortcut when sending ecash.",
+                title = bahaString(R.string.ui_quick_lock_to_my_key),
+                subtitle = bahaString(R.string.ui_show_a_u201clock_to_my_key_u201d_shortcut_when_sending_ecash),
                 checked = settings.showP2PKButtonInDrawer,
                 onCheckedChange = settingsManager::setShowP2PKButtonInDrawer,
             )
 
             Spacer(Modifier.height(CashuTheme.spacing.default))
             NavRow(
-                title = "Advanced keys",
+                title = bahaString(R.string.ui_advanced_keys_2),
                 subtitle = advancedKeysSubtitle(settings.p2pkKeys.size),
                 leadingIcon = Icons.Outlined.MoreHoriz,
                 onClick = onOpenAdvancedKeys,
@@ -169,7 +172,7 @@ fun P2PKScreen(
     }
     if (showPrivateKeyBackup && primaryKey != null) {
         PrivateKeyRevealSheet(
-            title = "Your Key",
+            title = bahaString(R.string.ui_your_key),
             loadNsec = { P2PKKeyDisplay.nsec(primaryKey.privateKeyHex) },
             appLockManager = appLockManager,
             onDismiss = { showPrivateKeyBackup = false },
@@ -178,7 +181,7 @@ fun P2PKScreen(
 }
 
 internal fun advancedKeysSubtitle(count: Int): String = when (count) {
-    0 -> "Add a key that lives only on this device"
-    1 -> "1 device key"
-    else -> "$count device keys"
+    0 -> bahaString(R.string.ui_add_device_only_key)
+    1 -> bahaString(R.string.ui_one_device_key)
+    else -> bahaString(R.string.ui_device_key_count, count.toString().localizedDigits())
 }

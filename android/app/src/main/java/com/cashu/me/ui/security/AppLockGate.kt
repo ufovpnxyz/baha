@@ -1,5 +1,7 @@
 package com.cashu.me.ui.security
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import com.cashu.me.ui.components.findActivity
 import android.view.WindowManager
 import androidx.compose.foundation.background
@@ -123,13 +125,13 @@ internal fun AppLockGateContent(
                 modifier = Modifier.size(48.dp),
             )
             Text(
-                text = "Wallet Locked",
+                text = bahaString(R.string.ui_wallet_locked),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = "Authenticate to continue.",
+                text = bahaString(R.string.ui_authenticate_to_continue),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -140,7 +142,7 @@ internal fun AppLockGateContent(
             }
         }
         PrimaryButton(
-            text = "Unlock",
+            text = bahaString(R.string.ui_unlock),
             onClick = onUnlock,
             enabled = !isAuthenticating,
             modifier = Modifier

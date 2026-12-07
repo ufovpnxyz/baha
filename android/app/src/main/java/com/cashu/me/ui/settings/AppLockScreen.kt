@@ -1,5 +1,8 @@
 package com.cashu.me.ui.settings
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
@@ -58,10 +61,10 @@ fun AppLockScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("App Lock", style = MaterialTheme.typography.titleMedium) },
+                title = { Text(stringResource(R.string.ui_app_lock), style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = bahaString(R.string.ui_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -77,11 +80,11 @@ fun AppLockScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             ToggleRow(
-                title = if (hasBiometrics) "Require biometric unlock" else "Require screen lock",
+                title = if (hasBiometrics) bahaString(R.string.ui_require_biometric_unlock) else bahaString(R.string.ui_require_screen_lock),
                 subtitle = if (hasBiometrics) {
-                    "Ask for biometric unlock when opening the wallet."
+                    bahaString(R.string.ui_ask_for_biometric_unlock_when_opening_the_wallet)
                 } else {
-                    "Ask for your screen lock when opening the wallet."
+                    bahaString(R.string.ui_ask_for_your_screen_lock_when_opening_the_wallet)
                 },
                 checked = settings.appLockEnabled,
                 onCheckedChange = { enabled ->
@@ -114,20 +117,19 @@ fun AppLockScreen(
             ) {
                 if (showEnableFailure) {
                     InlineNotice(
-                        text = "Authentication failed. App Lock was not enabled. Try turning it on again.",
+                        text = bahaString(R.string.ui_authentication_failed_app_lock_was_not_enabled_try_turning_it_on),
                         severity = NoticeSeverity.Error,
                     )
                 }
                 if (!lockState.isAvailable) {
                     Text(
-                        text = "Set a screen lock in Android settings to use App Lock.",
+                        text = bahaString(R.string.ui_set_a_screen_lock_in_android_settings_to_use_app_lock),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
-                    text = "Your seed phrase always requires authentication to reveal, " +
-                        "even when App Lock is off.",
+                    text = bahaString(R.string.ui_recovery_phrase_always_auth),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

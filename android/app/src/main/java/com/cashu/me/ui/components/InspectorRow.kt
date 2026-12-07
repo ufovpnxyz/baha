@@ -1,5 +1,7 @@
 package com.cashu.me.ui.components
 
+import com.cashu.me.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import android.content.res.Configuration
@@ -40,6 +42,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,6 +92,7 @@ fun InspectorRow(
     secondaryValue: String? = null,
     loading: Boolean = false,
     style: InspectorRowStyle = InspectorRowStyle.Payment,
+    monetaryValue: Boolean = false,
 ) {
     val paymentDetails = style == InspectorRowStyle.Payment
     val rowStyle = if (style == InspectorRowStyle.Standard) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium
@@ -97,6 +101,9 @@ fun InspectorRow(
         InspectorRowStyle.History -> modifier.fillMaxWidth().heightIn(min = 48.dp)
         InspectorRowStyle.Standard -> modifier.fillMaxWidth()
     }
+    val secondaryStyle = MaterialTheme.typography.bodyMedium
+    val amountStyle = if (valueMonospaced) rowStyle.withMonoDigits() else rowStyle
+    val secondaryAmountStyle = if (valueMonospaced) secondaryStyle.withMonoDigits() else secondaryStyle
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     BoxWithConstraints(modifier = columnModifier) {
@@ -108,10 +115,12 @@ fun InspectorRow(
             (maxWidth - CashuTheme.spacing.comfortable * 2 - decorationWidth).roundToPx()
         }
         val labelWidth = textMeasurer.measure(AnnotatedString(label), rowStyle, maxLines = 1, softWrap = false).size.width
-        val valueWidth = textMeasurer.measure(AnnotatedString(value),
-            if (valueMonospaced) rowStyle.withMonoDigits() else rowStyle, maxLines = 1, softWrap = false).size.width
-        val stacked = style != InspectorRowStyle.Standard &&
-            (density.fontScale > 1.3f || labelWidth + valueWidth > availableWidth)
+        val valueWidth = textMeasurer.measure(bitcoinAmountText(value), amountStyle, maxLines = 1, softWrap = false).size.width
+        val secondaryWidth = if (monetaryValue && secondaryValue != null) {
+            textMeasurer.measure(bitcoinAmountText(secondaryValue), secondaryAmountStyle, maxLines = 1, softWrap = false).size.width
+        } else 0
+        val stacked = (style != InspectorRowStyle.Standard || monetaryValue) &&
+            (density.fontScale > 1.3f || labelWidth + maxOf(valueWidth, secondaryWidth) > availableWidth)
         val rowMod = if (onClick != null) {
             Modifier.heightIn(min = 48.dp).clickable(onClick = onClick)
         } else {
@@ -152,28 +161,14 @@ fun InspectorRow(
                 Box(modifier = Modifier.weight(1f), contentAlignment = if (stacked) Alignment.CenterStart else Alignment.CenterEnd) {
                     SkeletonValue(loading = loading) {
                         Column(horizontalAlignment = if (stacked) Alignment.Start else Alignment.End) {
-                            Text(
-                                text = value,
-                                modifier = if (stacked) Modifier.fillMaxWidth() else Modifier,
-                                style = if (valueMonospaced) {
-                                    rowStyle.withMonoDigits()
-                                } else rowStyle,
-                                color = valueColor ?: MaterialTheme.colorScheme.onSurface,
-                                maxLines = if (stacked) Int.MAX_VALUE else if (style == InspectorRowStyle.Standard) 1 else 2,
-                                overflow = if (stacked) TextOverflow.Clip else TextOverflow.MiddleEllipsis,
-                                textAlign = if (stacked) TextAlign.Start else TextAlign.End,
+                            InspectorValue(
+                                value, amountStyle, valueColor ?: MaterialTheme.colorScheme.onSurface,
+                                monetaryValue, stacked, if (style == InspectorRowStyle.Standard) 1 else 2,
                             )
                             if (secondaryValue != null) {
-                                Text(
-                                    text = secondaryValue,
-                                    modifier = if (stacked) Modifier.fillMaxWidth() else Modifier,
-                                    style = if (valueMonospaced) {
-                                        MaterialTheme.typography.bodyMedium.withMonoDigits()
-                                    } else MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = if (stacked) Int.MAX_VALUE else 1,
-                                    overflow = if (stacked) TextOverflow.Clip else TextOverflow.MiddleEllipsis,
-                                    textAlign = if (stacked) TextAlign.Start else TextAlign.End,
+                                InspectorValue(
+                                    secondaryValue, secondaryAmountStyle, MaterialTheme.colorScheme.onSurfaceVariant,
+                                    monetaryValue, stacked, 1,
                                 )
                             }
                         }
@@ -200,6 +195,30 @@ fun InspectorRow(
 }
 
 
+@Composable
+private fun InspectorValue(
+    value: String,
+    style: TextStyle,
+    color: Color,
+    monetary: Boolean,
+    stacked: Boolean,
+    maxLines: Int,
+) {
+    if (monetary) {
+        AmountText(value, style = style, color = color, animated = false)
+    } else {
+        Text(
+            text = bitcoinAmountText(value),
+            modifier = if (stacked) Modifier.fillMaxWidth() else Modifier,
+            style = style,
+            color = color,
+            maxLines = if (stacked) Int.MAX_VALUE else maxLines,
+            overflow = if (stacked) TextOverflow.Clip else TextOverflow.MiddleEllipsis,
+            textAlign = if (stacked) TextAlign.Start else TextAlign.End,
+        )
+    }
+}
+
 /** Prose belongs to the inspector, with a native reader for longer descriptions. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -225,7 +244,7 @@ fun DescriptionDetailRow(
             Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (overflowing) {
-                TextButton(onClick = { showFullDescription = true }) { Text("Read more") }
+                TextButton(onClick = { showFullDescription = true }) { Text(stringResource(R.string.ui_read_more)) }
             }
         }
         SelectionContainer {
@@ -257,7 +276,7 @@ fun DescriptionDetailRow(
                 SelectionContainer {
                     Text(description, style = MaterialTheme.typography.bodyLarge)
                 }
-                PrimaryButton("Done", onClick = { showFullDescription = false })
+                PrimaryButton(stringResource(R.string.ui_done), onClick = { showFullDescription = false })
             }
         }
     }

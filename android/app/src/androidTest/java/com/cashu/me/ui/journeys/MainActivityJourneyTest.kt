@@ -17,6 +17,7 @@ import com.cashu.me.test.fixtures.AppTestFixture
 import com.cashu.me.test.fixtures.FakeWalletGateway
 import com.cashu.me.test.fixtures.FixtureMode
 import com.cashu.me.test.fixtures.LaunchedFixture
+import com.cashu.me.ui.mints.RecommendedMints
 import com.cashu.me.ui.testing.UiTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -76,6 +77,35 @@ class MainActivityJourneyTest {
         compose.onNodeWithTag(UiTestTags.ContinueWithMint).assertTextEquals("Continue")
         compose.onNodeWithTag(UiTestTags.WalletScreen).assertDoesNotExist()
         robot.tapTag(UiTestTags.ContinueWithMint).awaitTag(UiTestTags.WalletScreen)
+    }
+
+    @Test
+    fun retryFirstMintSelectionKeepsTheMintAlreadyAdded() {
+        val fixture = launch(FixtureMode.EmptyWallet)
+        val gateway = requireNotNull(fixture.fakeGateway)
+        val (first, second) = RecommendedMints
+        robot.completeCreateWalletToFirstMint()
+            .tapText(first.name)
+            .tapText(second.name)
+
+        compose.runOnIdle {
+            val initialFetches = gateway.metadataFetches
+            gateway.onMetadataFetch = {
+                if (gateway.metadataFetches == initialFetches + 2) {
+                    gateway.metadataFailure = java.io.IOException("Test connection failure")
+                }
+            }
+        }
+        robot.tapTag(UiTestTags.ContinueWithMint)
+            .awaitText("Couldn't connect to mint.chorus.community. Check the URL or try another mint.")
+        assertEquals(listOf(first.url), fixture.container.walletManager.state.value.mints.map { it.url })
+
+        compose.runOnIdle {
+            gateway.onMetadataFetch = null
+            gateway.metadataFailure = null
+        }
+        robot.tapTag(UiTestTags.ContinueWithMint).awaitTag(UiTestTags.WalletScreen)
+        assertEquals(listOf(first.url, second.url), fixture.container.walletManager.state.value.mints.map { it.url })
     }
 
     @Test
@@ -200,18 +230,12 @@ class MainActivityJourneyTest {
     }
 
     @Test
-    fun settingsPersistAcrossActivityRecreationAndDeleteCanCancel() {
+    fun settingsHideBitcoinSymbolToggleAndDeleteCanCancelAfterRecreation() {
         val fixture = launch(FixtureMode.SeededWithoutMint)
-        val initialUseBitcoinSymbol =
-            fixture.container.settingsManager.state.value.useBitcoinSymbol
-
         robot.awaitTag(UiTestTags.WalletScreen)
             .tapDescription("Settings")
             .awaitTag(UiTestTags.SettingsScreen)
-            .tapTag(UiTestTags.BitcoinSymbolToggle)
-        compose.waitUntil(WalletJourneyRobot.DefaultTimeout) {
-            fixture.container.settingsManager.state.value.useBitcoinSymbol != initialUseBitcoinSymbol
-        }
+            .assertTagDoesNotExist(UiTestTags.BitcoinSymbolToggle)
         fixture.scenario.recreate()
         robot.awaitTag(UiTestTags.SettingsScreen)
             .scrollToText(UiTestTags.SettingsList, "Delete Wallet")
@@ -219,10 +243,7 @@ class MainActivityJourneyTest {
             .awaitText("Delete wallet?")
             .tapText("Cancel")
             .awaitTag(UiTestTags.SettingsScreen)
-        assertEquals(
-            !initialUseBitcoinSymbol,
-            fixture.container.settingsManager.state.value.useBitcoinSymbol,
-        )
+        assertEquals(true, fixture.container.settingsManager.state.value.useBitcoinSymbol)
     }
 
     @Test

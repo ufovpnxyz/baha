@@ -221,7 +221,6 @@ class StorageDataStoreInstrumentedTest {
     fun settingsStoreMigratesSharedPreferencesAndClearsOnlyWalletScopedData() {
         val storeName = uniqueStoreName("settings_store")
         context.seedSharedPreferences(storeName) {
-            putBoolean(StorageKeys.settingsUseBitcoinSymbol, true)
             putBoolean(StorageKeys.settingsEnablePaymentRequests, false)
             putBoolean(StorageKeys.settingsReceivePaymentRequestsAutomatically, false)
             putString(StorageKeys.settingsBitcoinPriceCurrency, "EUR")
@@ -238,7 +237,6 @@ class StorageDataStoreInstrumentedTest {
 
         val store = SettingsStore(context, storeName)
 
-        assertEquals(true, store.useBitcoinSymbol)
         assertFalse(store.enablePaymentRequests)
         assertFalse(store.receivePaymentRequestsAutomatically)
         assertEquals("EUR", store.bitcoinPriceCurrency)
@@ -252,7 +250,6 @@ class StorageDataStoreInstrumentedTest {
 
         store.clearWalletScopedData()
 
-        assertEquals(true, store.useBitcoinSymbol)
         assertTrue(store.enablePaymentRequests)
         assertTrue(store.receivePaymentRequestsAutomatically)
         assertEquals("EUR", store.bitcoinPriceCurrency)

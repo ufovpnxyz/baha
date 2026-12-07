@@ -1,5 +1,9 @@
 package com.cashu.me.ui.send
 
+import com.cashu.me.ui.components.LocalWalletAmountDisplay
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import com.cashu.me.ui.components.PendingTokenClaimNotice
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -144,7 +148,6 @@ internal object LockEcashCopy {
     const val Label = "Lock ecash"
     const val Hint = "Lock this ecash to a public key"
     const val InvalidRecipientKey = "That's not a valid public key."
-    const val ScanPrompt = "Scan a public key to lock to"
 }
 
 /**
@@ -253,14 +256,13 @@ fun SendEcashScreen(
     }
     val currency = CurrencyRegistry.currencyForMintUnit(effectiveUnit)
     val isSatUnit = effectiveUnit.equals("sat", ignoreCase = true)
-    val entryFiatPrice = priceState.btcPrice.takeIf {
-        settings.showFiatBalance && it > 0
-    }
+    val entryFiatPrice = priceState.entryPrice(settings.bitcoinPriceCurrency)
     val amountEntryContext = SendEcashAmountEntry.context(
         unit = effectiveUnit,
         unitDecimals = currency.decimals,
         preferredPrimary = settings.amountDisplayPrimary,
         btcPrice = entryFiatPrice ?: 0.0,
+        fiatCurrency = settings.bitcoinPriceCurrency,
     )
     var previousAmountEntryContext by remember { mutableStateOf(amountEntryContext) }
     val amountValue = amountEntryContext.amountBaseUnits(amount)
@@ -345,16 +347,16 @@ fun SendEcashScreen(
     ) {
         SheetHeader(
             title = when (face) {
-                SendFace.Input -> "Send Ecash"
-                is SendFace.Generated -> "Pending Ecash"
-                is SendFace.Failure -> "Send Ecash"
+                SendFace.Input -> bahaString(R.string.ui_send_ecash)
+                is SendFace.Generated -> bahaString(R.string.ui_pending_ecash_2)
+                is SendFace.Failure -> bahaString(R.string.ui_send_ecash)
             },
             navigationIcon = if ((face as? SendFace.Failure)?.recovery == null && face is SendFace.Failure) {
                 Icons.AutoMirrored.Outlined.ArrowBack
             } else {
                 Icons.Outlined.Close
             },
-            navigationContentDescription = if ((face as? SendFace.Failure)?.recovery == null && face is SendFace.Failure) "Back" else "Close",
+            navigationContentDescription = if ((face as? SendFace.Failure)?.recovery == null && face is SendFace.Failure) bahaString(R.string.ui_back) else bahaString(R.string.ui_close),
             onNavigationClick = {
                 if (!sending) when (face) {
                     SendFace.Input -> onClose()
@@ -368,7 +370,7 @@ fun SendEcashScreen(
                     IconButton(onClick = {
                         context.shareText(current.result.token, subject = "Cashu token")
                     }) {
-                        ToolbarIcon(Icons.Outlined.IosShare, contentDescription = "Share")
+                        ToolbarIcon(Icons.Outlined.IosShare, contentDescription = bahaString(R.string.ui_share))
                     }
                 } else if (current is SendFace.Input) {
                     // iOS toolbar order: lock, then unit (unit sits to the lock's right).
@@ -452,11 +454,11 @@ fun SendEcashScreen(
                     onSend = {
                         val mintUrl = activeMintUrl ?: walletState.activeMint?.url
                         if (mintUrl == null) {
-                            errorText = "Add a mint first."
+                            errorText = bahaString(R.string.ui_add_mint_first)
                             return@InputFace
                         }
                         if (amountValue <= 0L) {
-                            errorText = "Enter an amount."
+                            errorText = bahaString(R.string.ui_enter_amount)
                             return@InputFace
                         }
                         if (p2pkOn && validatedP2pkPubkey == null) {
@@ -507,24 +509,13 @@ fun SendEcashScreen(
                     amountPresentation = paymentConfirmationAmountPresentation(
                         amount = current.amount,
                         unit = current.unit,
-                        preferredPrimary = settings.amountDisplayPrimary,
+                        preferredPrimary = settings.selectedBalancePrimary,
                         showFiat = settings.showFiatBalance,
-                        btcPrice = priceState.btcPrice,
+                        btcPrice = priceState.displayPrice(settings.bitcoinPriceCurrency),
                         currencyCode = priceState.currencyCode,
                         useBitcoinSymbol = settings.useBitcoinSymbol,
                         formatter = formatter,
                     ),
-                    fiatLabel = if (current.unit.equals("sat", ignoreCase = true) &&
-                        settings.showFiatBalance && priceState.btcPrice > 0
-                    ) {
-                        formatter.formatFiat(
-                            current.amount,
-                            priceState.btcPrice,
-                            priceState.currencyCode,
-                        )
-                    } else {
-                        null
-                    },
                     onDone = onClose,
                 )
 
@@ -532,9 +523,9 @@ fun SendEcashScreen(
                     PendingSendRecoveryContent(current.recovery, walletManager, onClose, onWorkingChanged = { sending = it })
                 } else PaymentStatusScreen(
                     phase = PaymentStatusPhase.Failure,
-                    title = "Couldn't Create Ecash",
+                    title = bahaString(R.string.ui_couldn_t_create_ecash),
                     detail = current.detail,
-                    doneLabel = "Try Again",
+                    doneLabel = bahaString(R.string.ui_try_again_title),
                     onDone = { face = SendFace.Input },
                 )
             }
@@ -635,7 +626,7 @@ private fun InputFace(
         // The mint selector states the available balance, so repeating it in
         // the note would add visual noise.
         val note = when {
-            insufficient -> AmountNote("Insufficient balance", NoticeSeverity.Caution)
+            insufficient -> AmountNote(bahaString(R.string.ui_insufficient_balance), NoticeSeverity.Caution)
             errorText != null -> AmountNote(errorText, NoticeSeverity.Error)
             else -> null
         }
@@ -723,7 +714,7 @@ private fun InputFace(
             amount = amount,
             onAmountChange = onAmountChange,
             decimals = decimals,
-            buttonText = if (sending) "Sending…" else "Send",
+            buttonText = if (sending) bahaString(R.string.ui_sending) else "Send",
             onButtonClick = onSend,
             buttonEnabled = canSend,
             buttonLoading = sending,
@@ -755,7 +746,7 @@ internal fun rememberP2pkScannerQuickActions(
     return buildList {
         if (settings.showP2PKButtonInDrawer && primaryPublicKey != null) {
             add(
-                ScannerQuickAction("Lock to my key", Icons.Filled.Key) {
+                ScannerQuickAction(bahaString(R.string.ui_lock_to_my_key), Icons.Filled.Key) {
                     haptics.perform(WalletHaptic.Selection)
                     onSelectKey(primaryPublicKey)
                 },
@@ -763,7 +754,7 @@ internal fun rememberP2pkScannerQuickActions(
         }
         if (validClipboardText != null) {
             add(
-                ScannerQuickAction("Paste key", Icons.Outlined.ContentPaste) {
+                ScannerQuickAction(bahaString(R.string.ui_paste_key), Icons.Outlined.ContentPaste) {
                     haptics.perform(WalletHaptic.Selection)
                     onSelectKey(validClipboardText)
                 },
@@ -826,11 +817,11 @@ internal fun P2pkRecipientConfirmation(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
-                    .clickable(onClickLabel = "Change the key") {
+                    .clickable(onClickLabel = bahaString(R.string.ui_change_the_key)) {
                         haptics.perform(WalletHaptic.Selection)
                         onEditRecipient()
                     }
-                    .semantics { contentDescription = "Locked to public key" },
+                    .semantics { contentDescription = bahaString(R.string.ui_locked_to_public_key) },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -843,7 +834,7 @@ internal fun P2pkRecipientConfirmation(
                     Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    SectionHeader("Locked to")
+                    SectionHeader(stringResource(R.string.ui_locked_to))
                     Text(recipientLabel, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
                 }
             }
@@ -866,7 +857,6 @@ private fun GeneratedFace(
     unit: String,
     pollingEnabled: Boolean,
     amountPresentation: PaymentConfirmationAmountPresentation,
-    fiatLabel: String?,
     onDone: () -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -913,27 +903,24 @@ private fun GeneratedFace(
         label = "send-ecash-claimed-terminal",
     ) { claimed ->
         if (claimed) {
-            val receipt = buildSendEcashReceiptDetails(
-                amountLabel = amountPresentation.primary,
-                fee = result.fee,
-                unit = unit,
-                mintUrl = mintUrl,
-            )
+            val display = LocalWalletAmountDisplay.current
             com.cashu.me.ui.components.PaymentStatusScreen(
                 phase = com.cashu.me.ui.components.PaymentStatusPhase.Success,
-                title = "Claimed",
+                title = bahaString(R.string.ui_claimed),
                 successAmount = amountPresentation.primary,
+                successSecondaryAmount = amountPresentation.alternate,
                 onDone = onDone,
                 rows = {
-                    receipt.fee?.let { feeLabel ->
+                    if (result.fee > 0) {
                         com.cashu.me.ui.components.InspectorRow(
-                            label = "Fee",
-                            value = feeLabel,
+                            monetaryValue = true,
+                            label = bahaString(R.string.ui_fee),
+                            value = display.fee(AmountFormatter(), result.fee, unit),
                             valueMonospaced = true,
                         )
                     }
                     com.cashu.me.ui.components.InspectorRow(
-                        label = "Mint",
+                        label = bahaString(R.string.ui_mint),
                         value = mintName,
                     )
                 },
@@ -958,7 +945,7 @@ private fun GeneratedFace(
             QrCard(
                 content = result.token,
                 shareSubject = "Cashu token",
-                confirmationMessage = "Copied ecash token",
+                confirmationMessage = bahaString(R.string.ui_copied_ecash_token),
             )
             // The amount and its status line share one slot so "Checking…" can
             // grow in and shrink away (with its own gap) when polling starts or
@@ -979,28 +966,23 @@ private fun GeneratedFace(
             if (!pollingEnabled) {
                 PendingTokenClaimNotice(manualCheckResult)
             }
-            // Detail rows: Fee -> Unit -> Fiat (sat-only) -> Mint (iOS order).
+            // Receipt metadata beneath the two amount lines.
             Column(modifier = Modifier.fillMaxWidth()) {
-                formatSendEcashFee(result.fee, unit)?.let { feeLabel ->
+                if (result.fee > 0) {
+                    val feeLabel = LocalWalletAmountDisplay.current.fee(AmountFormatter(), result.fee, unit)
                     com.cashu.me.ui.components.InspectorRow(
-                        label = "Fee",
+                        monetaryValue = true,
+                        label = bahaString(R.string.ui_fee),
                         value = feeLabel,
                         valueMonospaced = true,
                     )
                 }
                 com.cashu.me.ui.components.InspectorRow(
-                    label = "Unit",
+                    label = bahaString(R.string.ui_unit),
                     value = unit.uppercase(),
                 )
-                if (fiatLabel != null) {
-                    com.cashu.me.ui.components.InspectorRow(
-                        label = "Fiat",
-                        value = fiatLabel,
-                        valueMonospaced = true,
-                    )
-                }
                 com.cashu.me.ui.components.InspectorRow(
-                    label = "Mint",
+                    label = bahaString(R.string.ui_mint),
                     value = mintName,
                 )
             }
@@ -1016,10 +998,10 @@ private fun GeneratedFace(
             // Gray tonal fill instead of the inverted-ink primary — the analog of
             // iOS's non-prominent glass capsule; adapts to light/dark.
             PrimaryButton(
-                text = "Copy",
+                text = bahaString(R.string.ui_copy),
                 onClick = {
                     clipboard.setText(AnnotatedString(result.token))
-                    confirmationToastController?.show("Copied ecash token")
+                    confirmationToastController?.show(bahaString(R.string.ui_copied_ecash_token))
                 },
                 colors = neutralActionButtonColors(),
             )
@@ -1028,7 +1010,7 @@ private fun GeneratedFace(
                 // Keep manual status checks with the pinned actions, rather
                 // than inline beneath the QR code.
                 PrimaryButton(
-                    text = if (claimState == ClaimState.Checking) "Checking…" else "Check Status",
+                    text = if (claimState == ClaimState.Checking) bahaString(R.string.ui_checking) else bahaString(R.string.ui_check_status),
                     onClick = {
                         claimState = ClaimState.Checking
                         manualCheckResult = null
@@ -1082,7 +1064,7 @@ private fun ClaimStatusRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "Checking…",
+                        text = bahaString(R.string.ui_checking),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

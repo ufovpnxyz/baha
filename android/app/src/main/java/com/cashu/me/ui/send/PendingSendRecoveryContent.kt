@@ -1,5 +1,8 @@
 package com.cashu.me.ui.send
 
+import com.cashu.me.Core.bahaString
+import com.cashu.me.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -70,10 +73,10 @@ internal fun PendingSendRecoveryContent(
     ) {
         Text(
             when (recovery.outcome) {
-                SendRecoveryOutcome.Pending -> "Pending ecash"
-                SendRecoveryOutcome.Unverified -> "Check send status"
-                SendRecoveryOutcome.Completed -> "Payment complete"
-                SendRecoveryOutcome.Returned -> "Send resolved"
+                SendRecoveryOutcome.Pending -> bahaString(R.string.ui_pending_ecash)
+                SendRecoveryOutcome.Unverified -> bahaString(R.string.ui_check_send_status)
+                SendRecoveryOutcome.Completed -> bahaString(R.string.ui_payment_complete)
+                SendRecoveryOutcome.Returned -> bahaString(R.string.ui_send_resolved)
             }, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() },
         )
         Text(recovery.message.orEmpty())
@@ -82,30 +85,30 @@ internal fun PendingSendRecoveryContent(
             Text(CurrencyAmount(send.amount, CurrencyRegistry.currencyForMintUnit(recovery.unit)).formatted(), style = MaterialTheme.typography.titleMedium)
             if (send.token != null) {
                 QrCard(content = send.token, size = 240.dp, showQrControls = true)
-                TextButton(onClick = { context.shareText(send.token, subject = "Cashu token") }) { Text("Share ecash") }
+                TextButton(onClick = { context.shareText(send.token, subject = "Cashu token") }) { Text(bahaString(R.string.ui_share_ecash)) }
             } else {
-                Text("The token preview is unavailable. You can still check its status or reclaim it.")
+                Text(bahaString(R.string.ui_the_token_preview_is_unavailable_you_can_still_check_its_status_o))
             }
             OutlinedButton(onClick = { reclaimId = send.id }, enabled = !working, modifier = Modifier.testTag("cashu.send.reclaim")) {
-                Text("Reclaim ecash")
+                Text(bahaString(R.string.ui_reclaim_ecash))
             }
         }
         message?.let { Text(it) }
         if (working) CircularProgressIndicator()
         if (recovery.outcome in listOf(SendRecoveryOutcome.Pending, SendRecoveryOutcome.Unverified)) {
             Button(onClick = { resolve() }, enabled = !working, modifier = Modifier.testTag("cashu.send.check-recovery")) {
-                Text("Check status")
+                Text(bahaString(R.string.ui_check_status_2))
             }
         }
-        TextButton(onClick = onDone, enabled = !working) { Text("Done") }
+        TextButton(onClick = onDone, enabled = !working) { Text(stringResource(R.string.ui_done)) }
     }
     reclaimId?.let { id ->
         AlertDialog(
             onDismissRequest = { reclaimId = null },
-            title = { Text("Reclaim this ecash?") },
-            text = { Text("If it hasn't been claimed, the ecash will return to your wallet and the recipient can no longer use this token. Mint fees may apply.") },
-            confirmButton = { TextButton(onClick = { reclaimId = null; resolve(id) }) { Text("Reclaim") } },
-            dismissButton = { TextButton(onClick = { reclaimId = null }) { Text("Cancel") } },
+            title = { Text(stringResource(R.string.ui_reclaim_this_ecash)) },
+            text = { Text(bahaString(R.string.ui_if_it_hasn_t_been_claimed_the_ecash_will_return_to_your_wallet_an)) },
+            confirmButton = { TextButton(onClick = { reclaimId = null; resolve(id) }) { Text(stringResource(R.string.ui_reclaim)) } },
+            dismissButton = { TextButton(onClick = { reclaimId = null }) { Text(stringResource(R.string.ui_cancel)) } },
         )
     }
 }

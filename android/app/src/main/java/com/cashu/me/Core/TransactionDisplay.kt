@@ -181,10 +181,7 @@ object TransactionDisplay {
         }
 
     private fun formatDetailDate(epochMillis: Long): String =
-        java.text.DateFormat.getDateTimeInstance(
-            java.text.DateFormat.MEDIUM,
-            java.text.DateFormat.SHORT,
-        ).format(java.util.Date(epochMillis))
+        WalletDateFormat.dateTime(epochMillis)
 
     private fun mintHost(url: String): String =
         runCatching { URI.create(url).host }

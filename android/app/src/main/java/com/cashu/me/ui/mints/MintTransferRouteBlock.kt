@@ -1,5 +1,7 @@
 package com.cashu.me.ui.mints
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Spring
@@ -150,7 +152,7 @@ internal fun MintTransferRouteBlock(
     val touchOverhang = (IdentityMinHeight - nameLine).coerceAtLeast(0.dp)
 
     Column(modifier = modifier.fillMaxWidth()) {
-        SlotCaption("From")
+        SlotCaption(bahaString(R.string.ui_from))
         Box(modifier = Modifier.trimTop(touchOverhang)) {
             RouteIdentitySlot(mint = source, slot = Slot.Source, onChoose = onChooseSource)
         }
@@ -177,7 +179,7 @@ internal fun MintTransferRouteBlock(
             }
         }
         SwapDivider(destination = destination, source = source, onSwap = onSwap)
-        SlotCaption("To")
+        SlotCaption(bahaString(R.string.ui_to))
         Box(modifier = Modifier.trimTop(touchOverhang)) {
             RouteIdentitySlot(mint = destination, slot = Slot.Destination, onChoose = onChooseDestination)
         }
@@ -282,7 +284,7 @@ private fun RouteIdentitySlot(
             liveRegion = LiveRegionMode.Polite
             if (onChoose != null) {
                 role = Role.Button
-                onClick(label = "Choose a different mint") {
+                onClick(label = bahaString(R.string.ui_choose_a_different_mint)) {
                     onChoose()
                     true
                 }
@@ -447,7 +449,7 @@ private fun MaxControl(
                     } else if (isUsingMax) {
                         disabled()
                     } else {
-                        onClick(label = "Fill the largest amount this mint can transfer after fees") {
+                        onClick(label = bahaString(R.string.ui_fill_the_largest_amount_this_mint_can_transfer_after_fees)) {
                             onUseMax()
                             true
                         }
@@ -572,7 +574,7 @@ private fun SwapDivider(
             shapes = IconButtonDefaults.shapes(),
             enabled = onSwap != null,
             modifier = Modifier.semantics {
-                contentDescription = "Swap mints"
+                contentDescription = bahaString(R.string.ui_swap_mints)
                 if (onSwap != null) {
                     onClick(label = "Transfer from ${destination.name} to ${source.name} instead") {
                         swap()

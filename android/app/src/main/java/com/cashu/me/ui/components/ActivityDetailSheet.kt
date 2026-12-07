@@ -1,5 +1,7 @@
 package com.cashu.me.ui.components
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,7 +47,7 @@ fun ActivityDetailSheet(
                 SheetHeader(title = title, actions = {
                     if (onShare != null) {
                         IconButton(onClick = onShare) {
-                            ToolbarIcon(imageVector = Icons.Outlined.IosShare, contentDescription = "Share")
+                            ToolbarIcon(imageVector = Icons.Outlined.IosShare, contentDescription = bahaString(R.string.ui_share))
                         }
                     }
                 })

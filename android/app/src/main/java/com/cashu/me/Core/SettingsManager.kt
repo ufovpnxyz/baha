@@ -47,9 +47,8 @@ fun validateNostrRelay(candidate: String, existing: List<String>): RelayAddResul
 }
 
 data class SettingsState(
-    val useBitcoinSymbol: Boolean = true,
-    val showFiatBalance: Boolean = false,
-    val bitcoinPriceCurrency: String = "USD",
+    val showFiatBalance: Boolean = true,
+    val bitcoinPriceCurrency: String = RialCurrency,
     val checkPendingOnStartup: Boolean = true,
     val checkSentTokens: Boolean = true,
     val useWebsockets: Boolean = true,
@@ -57,7 +56,7 @@ data class SettingsState(
     val receivePaymentRequestsAutomatically: Boolean = true,
     val showP2PKButtonInDrawer: Boolean = false,
     val amountDisplayPrimary: String = "fiat",
-    val homeBalancePrimary: String = "sats",
+    val homeBalancePrimary: String = "fiat",
     val homeBalanceUnit: String = "sat",
     val hideBalances: Boolean = false,
     val sentryEnabled: Boolean = false,
@@ -69,7 +68,12 @@ data class SettingsState(
     val nostrMintBackupEnabled: Boolean = true,
     val p2pkKeys: List<P2PKKeyInfo> = emptyList(),
     val p2pkUnavailableKeyIds: Set<String> = emptySet(),
-)
+) {
+    val useBitcoinSymbol: Boolean get() = true
+
+    val selectedBalancePrimary: String
+        get() = if (showFiatBalance) AmountDisplayPrimary.Fiat.rawValue else AmountDisplayPrimary.Sats.rawValue
+}
 
 internal data class LegacySettingsSecretMigration(
     val p2pkKeysToPersist: List<P2PKKeyInfo>?,
@@ -167,11 +171,7 @@ class SettingsManager internal constructor(
         /** The relay list a fresh install starts with, and what "reset" restores. */
         val defaultNostrRelays: List<String> get() = SettingsStore.defaultNostrRelays
 
-        val supportedFiatCurrencies = listOf(
-            "USD", "EUR", "AUD", "BRL", "CAD", "CHF", "CNY", "CZK", "DKK", "GBP",
-            "HKD", "HUF", "ILS", "INR", "JPY", "KRW", "MXN", "NZD", "NOK", "PLN",
-            "RUB", "SEK", "SGD", "THB", "TRY", "ZAR",
-        )
+        val supportedFiatCurrencies = listOf(RialCurrency, DollarCurrency)
 
         fun normalizeP2PKPublicKeyForSend(pubkey: String?): String? {
             val trimmed = pubkey?.trim()?.lowercase().orEmpty()
@@ -240,7 +240,6 @@ class SettingsManager internal constructor(
         persistP2PKMetadata(updated)
     }
 
-    fun setUseBitcoinSymbol(value: Boolean) = update { settingsStore.useBitcoinSymbol = value }
     fun setShowFiatBalance(value: Boolean) = update {
         settingsStore.showFiatBalance = value
         settingsStore.priceEnabled = value
@@ -517,7 +516,6 @@ class SettingsManager internal constructor(
     private fun loadState(): SettingsState = settingsStore.withReadSnapshot {
         val keys = p2pkStore.keys
         SettingsState(
-            useBitcoinSymbol = settingsStore.useBitcoinSymbol,
             showFiatBalance = settingsStore.showFiatBalance,
             bitcoinPriceCurrency = settingsStore.bitcoinPriceCurrency,
             checkPendingOnStartup = settingsStore.checkPendingOnStartup,

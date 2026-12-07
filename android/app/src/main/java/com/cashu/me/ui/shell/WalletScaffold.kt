@@ -1,5 +1,8 @@
 package com.cashu.me.ui.shell
 
+import androidx.compose.ui.res.stringResource
+import com.cashu.me.R
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
@@ -116,6 +119,13 @@ private fun CashuNavigationBar(
         NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
             Routes.TopTabs.forEach { tab ->
                 val isSelected = tab == selected
+                val label = stringResource(
+                    when (tab) {
+                        TopTab.Home -> R.string.ui_wallet
+                        TopTab.History -> R.string.ui_history
+                        TopTab.Mints -> R.string.ui_mints
+                    },
+                )
                 NavigationBarItem(
                     selected = isSelected,
                     onClick = {
@@ -127,11 +137,11 @@ private fun CashuNavigationBar(
                             // Always filled — selected state is conveyed by the
                             // NavigationBarItem indicator, not outlined↔filled.
                             imageVector = tab.iconFilled,
-                            contentDescription = tab.label,
+                            contentDescription = label,
                             modifier = Modifier.size(CashuTheme.iconSizes.navigation),
                         )
                     },
-                    label = { Text(tab.label, style = MaterialTheme.typography.labelLarge) },
+                    label = { Text(label, style = MaterialTheme.typography.labelLarge) },
                 )
             }
         }

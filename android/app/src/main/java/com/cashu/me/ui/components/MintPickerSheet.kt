@@ -1,5 +1,7 @@
 package com.cashu.me.ui.components
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -107,7 +109,7 @@ fun MintPickerSheet(
                             mint = mint,
                             balanceText = reason
                                 ?: mintSubtitle?.invoke(mint)
-                                ?: formatter.formatSats(mint.balance),
+                                ?: formatter.formatWalletSats(mint.balance, useBitcoinSymbol = true),
                             selected = mint.url == activeMintUrl,
                             enabled = reason == null,
                             onClick = { dismiss { onSelect(mint) } },
@@ -153,12 +155,12 @@ private fun MintPickerAnyRow(
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Any mint",
+                text = bahaString(R.string.ui_any_mint),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
             )
             Text(
-                text = "Sender chooses the mint",
+                text = bahaString(R.string.ui_sender_chooses_the_mint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -215,7 +217,7 @@ private fun MintPickerMintRow(
 private fun SelectedCheck() {
     Icon(
         imageVector = Icons.Filled.Check,
-        contentDescription = "Selected",
+        contentDescription = bahaString(R.string.ui_selected),
         tint = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(CashuTheme.spacing.loose),
     )

@@ -3,7 +3,6 @@ package com.cashu.me.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -59,7 +58,7 @@ private const val SymbolScale = 0.85f
  * different typefaces before this existed.
  *
  * **One `Text`, two styled runs, deliberately.** An outer `Row` of two `Text`s
- * would let [TextAutoSize] shrink the value and the unit independently, so the
+ * would let autosizing shrink the value and the unit independently, so the
  * size relationship between them would drift exactly when it matters most — on
  * the long amounts that trigger scaling. Runs inside one string scale together.
  *
@@ -95,24 +94,18 @@ fun AmountHero(
             // AmountText fills the bounded hero while auto-sizing; the text
             // itself must therefore center within that width, not merely have
             // its composable centered by this Box.
+            modifier = Modifier.fillMaxWidth(),
             style = style.copy(textAlign = TextAlign.Center),
             color = color,
             animated = animated,
             rollDigits = rollDigits,
             maxLines = 1,
-            autoSize = TextAutoSize.StepBased(
-                minFontSize = style.fontSize * AmountHeroMinScale,
-                maxFontSize = style.fontSize,
-            ),
             semanticsLabel = accessibilityLabel
                 ?: accessibilityPrefix?.let { "$it: ${parts.spoken}" }
                 ?: parts.spoken,
         )
     }
 }
-
-/** One autoscale floor for every hero, rather than the 0.4/0.5/0.7 spread. */
-const val AmountHeroMinScale = 0.5f
 
 /** The height an [AmountHero] occupies, for parents that must pre-reserve it. */
 @Composable
@@ -146,9 +139,9 @@ private fun lockup(parts: AmountParts, style: TextStyle): AnnotatedString {
         fontSize = 1.sp,
         letterSpacing = (style.fontSize.value * UnitGapEm).sp,
     )
-    val symbolSpan = SpanStyle(fontSize = style.fontSize * SymbolScale)
+    val symbolSpan = SpanStyle(fontSize = SymbolScale.em)
     val bitcoinSymbolSpan = SpanStyle(
-        fontSize = style.fontSize,
+        fontSize = 1.em,
         fontFamily = BitcoinSymbol,
         fontWeight = style.fontWeight,
     )
@@ -167,8 +160,14 @@ private fun lockup(parts: AmountParts, style: TextStyle): AnnotatedString {
                 append(parts.value)
             }
             is AmountParts.Affix.Prefix -> {
-                withStyle(if (affix.symbol == "₿") bitcoinSymbolSpan else symbolSpan) {
-                    append(affix.symbol)
+                if (affix.separator.isNotEmpty()) {
+                    withStyle(wordSpan) { append(affix.symbol) }
+                    withStyle(gapSpan) { append(affix.separator) }
+                    append('\u200E')
+                } else {
+                    withStyle(if (affix.symbol == "₿") bitcoinSymbolSpan else symbolSpan) {
+                        append(affix.symbol)
+                    }
                 }
                 append(parts.value)
             }

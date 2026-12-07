@@ -10,6 +10,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Test
 
 class PriceServiceTest {
@@ -89,6 +91,30 @@ class PriceServiceTest {
         assertTrue(request.isCancelled)
         assertFalse(service.state.value.isFetching)
         assertNull(service.state.value.errorMessage)
+    }
+
+    @Test
+    fun invalidCoinbaseQuoteFallsBackToKraken() {
+        val quote = fetchDollarPrice(
+            nowEpochMillis = { 123L },
+            coinbase = { Double.NaN },
+            kraken = {
+                parseKrakenDollarPrice(Json.parseToJsonElement(
+                    """{"error":[],"result":{"XXBTZUSD":{"c":["43715.30","0.01"]}}}""",
+                ).jsonObject)
+            },
+        )
+
+        assertEquals(43_715.30, quote.price, 0.0)
+        assertEquals(PriceSource.Kraken, quote.source)
+        assertEquals(123L, quote.epochMillis)
+    }
+
+    @Test
+    fun displayWillNotUseACachedRateForAnotherCurrency() {
+        val price = PriceState(btcPrice = 43_715.30, currencyCode = DollarCurrency, isEnabled = true)
+        assertNull(price.displayPrice(RialCurrency))
+        assertEquals(43_715.30, requireNotNull(price.displayPrice(DollarCurrency)), 0.0)
     }
 
     private class ControlledPriceFetcher {

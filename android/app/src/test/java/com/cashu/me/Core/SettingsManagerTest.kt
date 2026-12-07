@@ -12,7 +12,17 @@ class SettingsManagerTest {
 
         assertEquals(true, defaults.enablePaymentRequests)
         assertEquals(true, defaults.receivePaymentRequestsAutomatically)
-        assertEquals(AmountDisplayPrimary.Sats.rawValue, defaults.homeBalancePrimary)
+    }
+
+    @Test
+    fun rialIsTheDefaultBalanceDisplayInBaha() {
+        val defaults = SettingsState()
+
+        assertEquals(true, defaults.showFiatBalance)
+        assertEquals(RialCurrency, defaults.bitcoinPriceCurrency)
+        assertEquals(AmountDisplayPrimary.Fiat.rawValue, defaults.homeBalancePrimary)
+        assertEquals("fiat", defaults.copy(homeBalancePrimary = "sats").selectedBalancePrimary)
+        assertEquals("sats", defaults.copy(showFiatBalance = false).selectedBalancePrimary)
     }
 
     @Test

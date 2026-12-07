@@ -8,6 +8,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
@@ -307,17 +308,17 @@ fun cashuTypeRoles(fonts: CashuFonts = CashuFonts.Geist): CashuTypeRoles {
         // string as the sheet's second focal point, not a caption-sized
         // footnote (iOS `monoDisplay` parity).
         monoDisplay = m3.bodyLarge
-            .copy(fontFamily = fonts.mono)
+            .copy(fontFamily = fonts.mono, textDirection = TextDirection.Ltr)
             .tracked(t.mono)
             .withSlashedZero(),
 
         monoBody = m3.bodyMedium
-            .copy(fontFamily = fonts.mono)
+            .copy(fontFamily = fonts.mono, textDirection = TextDirection.Ltr)
             .tracked(t.mono)
             .withSlashedZero(),
 
         monoCaption = m3.bodySmall
-            .copy(fontFamily = fonts.mono)
+            .copy(fontFamily = fonts.mono, textDirection = TextDirection.Ltr)
             .tracked(t.mono)
             .withSlashedZero(),
     )

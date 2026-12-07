@@ -1,5 +1,8 @@
 package com.cashu.me.ui.onboarding
 
+import androidx.compose.ui.res.stringResource
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import com.cashu.me.Core.Wallet.userFacingWalletMessage
@@ -58,8 +61,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateMapOf
@@ -69,6 +74,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -103,7 +110,10 @@ import com.cashu.me.Core.MnemonicInput
 import com.cashu.me.Core.NostrMintBackupService
 import com.cashu.me.Core.WalletManager
 import com.cashu.me.Core.WalletStartupFailure
+import androidx.core.text.BidiFormatter
+import com.cashu.me.Core.BahaLocale
 import com.cashu.me.Models.MintInfo
+import com.cashu.me.Models.MintUrlIdentity
 import com.cashu.me.ui.components.CashuTextField
 import com.cashu.me.ui.components.GhostButton
 import com.cashu.me.ui.components.IconSwap
@@ -130,11 +140,13 @@ import com.cashu.me.ui.restore.restoreSeedInstallErrorMessage
 import com.cashu.me.ui.restore.runSeedChecksum
 import com.cashu.me.ui.testing.UiTestTags
 import com.cashu.me.ui.theme.scaledBy
+import com.cashu.me.ui.settings.LanguagePicker
 import com.cashu.me.ui.theme.CashuTheme
 import com.cashu.me.ui.theme.rememberAppeared
 import com.cashu.me.ui.theme.rememberReducedMotion
 import com.cashu.me.ui.theme.riseIn
 import com.cashu.me.ui.theme.withSlashedZero
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -279,26 +291,36 @@ internal fun OnboardingScreen(
     }
 
     fun finishCreate(mnemonic: String, mintUrls: List<String>) {
+        if (finishing) return
+        finishing = true
         scope.launch {
-            finishing = true
             firstMintError = null
             var current: String? = null
             try {
                 ensureWalletInstalled(mnemonic)
                 for (url in mintUrls) {
+                    // A previous attempt can save a mint before the next connection fails.
+                    val key = MintUrlIdentity.comparisonKey(MintUrlIdentity.withDefaultScheme(url))
+                    if (walletManager.state.value.mints.any { MintUrlIdentity.comparisonKey(it.url) == key }) continue
                     current = url
                     addingMintUrl = url
                     walletManager.addMint(url)
                 }
+                current = null
                 addingMintUrl = null
                 // The handoff curtain flips the gate at full cover. Leave
                 // `finishing` set — this subtree is torn down at the flip, and
                 // re-enabling the CTA mid-sweep would invite a second run.
                 handoff.begin { runCatching { walletManager.completeOnboarding() } }
-            } catch (t: Throwable) {
+            } catch (cancellation: CancellationException) {
+                addingMintUrl = null
+                finishing = false
+                throw cancellation
+            } catch (_: Exception) {
                 firstMintError = current?.let {
-                    "Couldn't connect to ${shortenMintUrl(it)}. Check the URL or try another mint."
-                } ?: (t.message ?: "Couldn't set up the wallet.")
+                    val address = BidiFormatter.getInstance(BahaLocale.current).unicodeWrap(shortenMintUrl(it))
+                    bahaString(R.string.ui_first_mint_connection_failed, address)
+                } ?: bahaString(R.string.ui_wallet_setup_failed)
                 addingMintUrl = null
                 finishing = false
             }
@@ -383,7 +405,7 @@ internal fun OnboardingScreen(
 
         is OnboardingStep.ShowMnemonic -> OnboardingChassisModel(
             primary = ChassisAction(
-                label = "I've Saved My Seed Phrase",
+                label = bahaString(R.string.ui_i_ve_saved_my_seed_phrase),
                 onClick = { step = OnboardingStep.FirstMint(current.mnemonic) },
                 enabled = seedAcknowledged,
                 testTag = UiTestTags.SeedSaved,
@@ -392,14 +414,14 @@ internal fun OnboardingScreen(
 
         is OnboardingStep.FirstMint -> OnboardingChassisModel(
             primary = ChassisAction(
-                label = if (firstMint.customDraft.input.isBlank()) "Continue" else "Add mint",
+                label = if (firstMint.customDraft.input.isBlank()) bahaString(R.string.ui_continue) else bahaString(R.string.ui_add_mint),
                 onClick = { handleFirstMintContinue(current.mnemonic) },
                 enabled = firstMint.canContinue && !finishing,
                 loading = finishing,
                 testTag = UiTestTags.ContinueWithMint,
             ),
             tertiary = ChassisAction(
-                label = "Skip for now",
+                label = bahaString(R.string.ui_skip_for_now),
                 onClick = { finishCreate(current.mnemonic, emptyList()) },
                 style = ChassisButtonStyle.Ghost,
                 enabled = !finishing,
@@ -411,7 +433,7 @@ internal fun OnboardingScreen(
             // Android has no iCloud twin, so the chooser's single real option
             // keeps its existing Secondary styling in the primary slot.
             primary = ChassisAction(
-                label = "Use Seed Phrase",
+                label = bahaString(R.string.ui_use_seed_phrase),
                 onClick = {
                     restoreError = null
                     // No reset: back is now a one-hop peek at the method
@@ -426,7 +448,7 @@ internal fun OnboardingScreen(
         OnboardingStep.RestoreInput -> {
             OnboardingChassisModel(
                 primary = ChassisAction(
-                    label = "Continue",
+                    label = bahaString(R.string.ui_continue),
                     onClick = {
                         // iOS initializeAndProceed: install the restored wallet
                         // before the mint-staging step so the repository is keyed
@@ -458,7 +480,7 @@ internal fun OnboardingScreen(
         is OnboardingStep.RestoreMints -> OnboardingChassisModel(
             primary = ChassisAction(
                 label = if (restoreMintsStaging.staged.isEmpty()) {
-                    "Restore"
+                    bahaString(R.string.ui_restore)
                 } else {
                     "Restore from ${restoreMintsStaging.staged.size} mint${if (restoreMintsStaging.staged.size == 1) "" else "s"}"
                 },
@@ -476,7 +498,7 @@ internal fun OnboardingScreen(
         is OnboardingStep.RestoreProgress -> OnboardingChassisModel(
             // Forward-only — Continue enables once every mint has settled.
             primary = ChassisAction(
-                label = "Continue",
+                label = bahaString(R.string.ui_continue),
                 onClick = {
                     progressState?.let { state ->
                         // `finishing` stays set until the handoff tears this
@@ -694,8 +716,8 @@ internal fun OnboardingScreen(
                                 ),
                             )
                             OnboardingStepHeader(
-                                title = "Restore wallet.",
-                                subhead = "Choose how to restore your wallet.",
+                                title = bahaString(R.string.ui_restore_wallet_2),
+                                subhead = bahaString(R.string.ui_choose_how_to_restore_your_wallet),
                                 modifier = Modifier
                                     .riseIn(rememberAppeared(), index = 0)
                                     .padding(top = OnboardingMetrics.TitleGap),
@@ -729,7 +751,7 @@ internal fun OnboardingScreen(
                                 ),
                             )
                             OnboardingStepHeader(
-                                title = "Restore wallet.",
+                                title = bahaString(R.string.ui_restore_wallet_2),
                                 subhead = SeedEntryCopy.SUBHEAD,
                                 modifier = Modifier
                                     .riseIn(restoreInputAppeared, index = 0)
@@ -789,7 +811,7 @@ internal fun OnboardingScreen(
                                 )
                                 OnboardingInfoButton(
                                     onClick = { mintBackupInfoOpen = true },
-                                    contentDescription = "What does Find my mints do?",
+                                    contentDescription = bahaString(R.string.ui_what_does_find_my_mints_do),
                                     testTag = UiTestTags.OnboardingMintBackupInfo,
                                 )
                             }
@@ -825,7 +847,7 @@ internal fun OnboardingScreen(
                                 InlineNotice(text = it, severity = NoticeSeverity.Error)
                             }
                             Text(
-                                text = "If you restored a different seed, continuing replaces your previous wallet. Its backup is kept until you continue.",
+                                text = bahaString(R.string.ui_if_you_restored_a_different_seed_continuing_replaces_your_previou),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = HeaderPadding),
@@ -834,7 +856,7 @@ internal fun OnboardingScreen(
                             // reserves the bar band rather than skipping it —
                             // otherwise the title jumps up 56 dp on arrival.
                             OnboardingStepHeader(
-                                title = "Restoring wallet.",
+                                title = bahaString(R.string.ui_restoring_wallet),
                                 subhead = progressState?.subhead,
                                 modifier = Modifier
                                     .riseIn(rememberAppeared(), index = 0)
@@ -896,7 +918,7 @@ internal fun welcomeChassis(
     onRestore: () -> Unit,
 ): OnboardingChassisModel = OnboardingChassisModel(
     primary = ChassisAction(
-        label = "Create Wallet",
+        label = bahaString(R.string.ui_create_wallet),
         onClick = onCreate,
         enabled = !retryingStartup,
         loading = creating,
@@ -904,7 +926,7 @@ internal fun welcomeChassis(
         colors = ButtonDefaults.filledTonalButtonColors(),
     ),
     secondary = ChassisAction(
-        label = "Restore Wallet",
+        label = bahaString(R.string.ui_restore_wallet),
         onClick = onRestore,
         style = ChassisButtonStyle.Secondary,
         enabled = !creating && !retryingStartup,
@@ -922,22 +944,30 @@ internal fun WelcomeStageContent(
     onInfo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var languagePickerOpen by remember { mutableStateOf(false) }
+    if (languagePickerOpen) {
+        LanguagePicker(onDismiss = { languagePickerOpen = false })
+    }
     Column(modifier = modifier.fillMaxSize()) {
         // "What is ecash?" lives here rather than in the chassis: as a ghost
         // tertiary it made welcome the only 3-slot step, so the button stack
         // changed height the moment you left it. It sits in the bar band's
         // trailing slot — opposite where other steps put Back — so the band
         // reads the same everywhere and the chassis holds a steady two buttons.
-        OnboardingInfoButton(
-            onClick = onInfo,
-            modifier = Modifier
-                .align(Alignment.End)
-                .padding(
-                    // Symmetric with the back button's leading inset.
-                    end = OnboardingMetrics.BarStartInset,
-                    top = OnboardingMetrics.BarTopInset,
-                ),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(
+                start = OnboardingMetrics.BarStartInset,
+                end = OnboardingMetrics.BarStartInset,
+                top = OnboardingMetrics.BarTopInset,
+            ),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = { languagePickerOpen = true }) {
+                Text(stringResource(R.string.baha_language))
+            }
+            OnboardingInfoButton(onClick = onInfo)
+        }
         // The only title that keeps a hardcoded break. Left to wrap naturally
         // it wraps after "In" — "Private cash. In" / "your pocket." — splitting
         // the second sentence. Breaking at the sentence boundary is the
@@ -947,8 +977,8 @@ internal fun WelcomeStageContent(
         // same BarTopInset + BarHeight + TitleGap stack instead of
         // TitleTopInset — the title lands on the identical line either way.
         OnboardingStepHeader(
-            title = "Private cash.\nIn your pocket.",
-            subhead = "An ecash wallet for Bitcoin and Lightning.",
+            title = bahaString(R.string.ui_private_cash_nin_your_pocket),
+            subhead = bahaString(R.string.ui_an_ecash_wallet_for_bitcoin_and_lightning),
             modifier = Modifier
                 .riseIn(rememberAppeared(), index = 0)
                 .padding(top = OnboardingMetrics.TitleGap),
@@ -982,22 +1012,22 @@ internal fun WelcomeStageContent(
 
 @Composable
 private fun EcashConceptSheet(onDismiss: () -> Unit) = OnboardingInfoSheet(
-    title = "Ecash is bearer cash for Bitcoin.",
+    title = bahaString(R.string.ui_ecash_is_bearer_cash_for_bitcoin),
     paragraphs = listOf(
-        "Whoever holds it, owns it. Your balance stays on this device, hidden from everyone else.",
-        "Mints hold the Bitcoin behind your ecash. You can use several at once.",
-        "Send instantly. Cash out to Lightning anytime.",
+        bahaString(R.string.ui_whoever_holds_it_owns_it_your_balance_stays_on_this_device_hidden),
+        bahaString(R.string.ui_mints_hold_the_bitcoin_behind_your_ecash_you_can_use_several_at_o),
+        bahaString(R.string.ui_send_instantly_cash_out_to_lightning_anytime),
     ),
     onDismiss = onDismiss,
 )
 
 @Composable
 private fun MintBackupSheet(onDismiss: () -> Unit) = OnboardingInfoSheet(
-    title = "Your mint list can be backed up.",
+    title = bahaString(R.string.ui_your_mint_list_can_be_backed_up),
     paragraphs = listOf(
-        "Your wallet publishes an encrypted list of the mints you use to your Nostr relays. Only your seed phrase can open it.",
-        "Find my mints looks that list up and stages every mint in it. Nothing is restored until you tap Restore.",
-        "If you never published a list, nothing turns up. Add your mints by hand instead.",
+        bahaString(R.string.ui_your_wallet_publishes_an_encrypted_list_of_the_mints_you_use_to_y),
+        bahaString(R.string.ui_find_my_mints_looks_that_list_up_and_stages_every_mint_in_it_noth),
+        bahaString(R.string.ui_if_you_never_published_a_list_nothing_turns_up_add_your_mints_by),
     ),
     onDismiss = onDismiss,
 )
@@ -1049,7 +1079,7 @@ private fun OnboardingInfoSheet(title: String, paragraphs: List<String>, onDismi
                 }
             }
             Spacer(Modifier.height(CashuTheme.spacing.comfortable))
-            PrimaryButton(text = "Got it", onClick = onDismiss)
+            PrimaryButton(text = bahaString(R.string.ui_got_it), onClick = onDismiss)
         }
     }
 }
@@ -1085,7 +1115,7 @@ internal fun SeedWarningNotice(modifier: Modifier = Modifier) {
             modifier = Modifier.size(AckIconSize),
         )
         Text(
-            text = "Never share these words with anyone.",
+            text = bahaString(R.string.ui_never_share_these_words_with_anyone),
             style = MaterialTheme.typography.bodyMedium,
             color = CashuTheme.colors.onPendingContainer,
         )
@@ -1118,7 +1148,7 @@ internal fun SeedAcknowledgeRow(
         // Circle ↔ check morphs (iOS .contentTransition(.symbolEffect(.replace))).
         IconSwap(
             icon = if (acknowledged) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
-            contentDescription = if (acknowledged) "Acknowledged" else "Not acknowledged",
+            contentDescription = if (acknowledged) bahaString(R.string.ui_acknowledged) else bahaString(R.string.ui_not_acknowledged),
             tint = if (acknowledged) {
                 MaterialTheme.colorScheme.onSurface
             } else {
@@ -1127,7 +1157,7 @@ internal fun SeedAcknowledgeRow(
             modifier = Modifier.size(AckIconSize),
         )
         Text(
-            text = "I've written down my seed phrase and stored it safely.",
+            text = bahaString(R.string.ui_i_ve_written_down_my_seed_phrase_and_stored_it_safely),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1175,8 +1205,8 @@ internal fun ShowMnemonicStageContent(
         // warning used to sit here; it now rides the chassis accessory
         // directly above the acknowledge row it argues for.
         OnboardingStepHeader(
-            title = "Your seed phrase.",
-            subhead = "Write these 12 words down in order. This is the only way to recover your wallet.",
+            title = bahaString(R.string.ui_your_seed_phrase),
+            subhead = bahaString(R.string.ui_write_these_12_words_down_in_order_this_is_the_only_way_to_recove),
             modifier = Modifier
                 .riseIn(rememberAppeared(), index = 0)
                 .padding(top = OnboardingMetrics.TitleGap),
@@ -1206,11 +1236,11 @@ internal fun ShowMnemonicStageContent(
             )
             GhostButton(
                 context = TextButtonContext.Compact,
-                text = "Copy",
+                text = bahaString(R.string.ui_copy),
                 leadingIcon = Icons.Outlined.ContentCopy,
                 onClick = {
                     clipboard.setText(AnnotatedString(words.joinToString(" ")))
-                    confirmationToastController?.show("Copied recovery phrase")
+                    confirmationToastController?.show(bahaString(R.string.ui_copied_recovery_phrase))
                 },
                 // The card edge already separates the link from the words, so
                 // the total gap is 16 (snug + snug), not the bare grid's 20.
@@ -1254,7 +1284,7 @@ internal fun SeedPhraseReveal(
         Modifier
             .pointerInput(Unit) { detectTapGestures { currentToggle() } }
             .semantics {
-                onClick(label = "Hide seed phrase") {
+                onClick(label = bahaString(R.string.ui_hide_seed_phrase)) {
                     currentToggle()
                     true
                 }
@@ -1264,14 +1294,14 @@ internal fun SeedPhraseReveal(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClickLabel = "Reveal seed phrase",
+                onClickLabel = bahaString(R.string.ui_reveal_seed_phrase),
                 onClick = onToggle,
             )
             .clearAndSetSemantics {
                 semanticsTestTag = UiTestTags.RevealSeed
-                contentDescription = "Reveal seed phrase"
+                contentDescription = bahaString(R.string.ui_reveal_seed_phrase)
                 role = Role.Button
-                onClick(label = "Reveal seed phrase") {
+                onClick(label = bahaString(R.string.ui_reveal_seed_phrase)) {
                     onToggle()
                     true
                 }
@@ -1304,7 +1334,7 @@ internal fun SeedPhraseReveal(
                     modifier = Modifier.size(RevealEyeSize),
                 )
                 Text(
-                    text = "Tap to reveal",
+                    text = bahaString(R.string.ui_tap_to_reveal),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1374,70 +1404,72 @@ private fun SeedGrid(words: List<String>, revealed: Boolean) {
     val wordWidth = with(density) {
         textMeasurer.measure("m".repeat(maxOf(8, words.maxOfOrNull { it.length } ?: 8)), wordStyle).size.width.toDp()
     }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cellWidth = indexWidth + CashuTheme.spacing.micro + wordWidth
-        val columns = ((maxWidth + SeedGridColumnGap) / (cellWidth + SeedGridColumnGap)).toInt().coerceIn(1, 3)
-        val scale = (maxWidth / cellWidth).coerceAtMost(1f)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (revealed) {
-                        Modifier.semantics {
-                            semanticsTestTag = UiTestTags.SeedPhrase
-                            isTraversalGroup = true
-                        }
-                    } else {
-                        Modifier.clearAndSetSemantics {
-                            semanticsTestTag = UiTestTags.HiddenSeedPhrase
-                        }
-                    },
-                )
-                .then(if (blurRadius > 0.05f) Modifier.blur(blurRadius.dp) else Modifier),
-            verticalArrangement = Arrangement.spacedBy(SeedGridRowGap),
-        ) {
-            words.chunked(columns).forEachIndexed { rowIndex, rowWords ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SeedGridColumnGap),
-                ) {
-                    rowWords.forEachIndexed { columnIndex, word ->
-                        val number = rowIndex * columns + columnIndex + 1
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .then(
-                                    if (revealed) {
-                                        Modifier.clearAndSetSemantics {
-                                            contentDescription = "$number. $word"
-                                            traversalIndex = number.toFloat()
-                                        }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cellWidth = indexWidth + CashuTheme.spacing.micro + wordWidth
+            val columns = ((maxWidth + SeedGridColumnGap) / (cellWidth + SeedGridColumnGap)).toInt().coerceIn(1, 3)
+            val scale = (maxWidth / cellWidth).coerceAtMost(1f)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (revealed) {
+                            Modifier.semantics {
+                                semanticsTestTag = UiTestTags.SeedPhrase
+                                isTraversalGroup = true
+                            }
+                        } else {
+                            Modifier.clearAndSetSemantics {
+                                semanticsTestTag = UiTestTags.HiddenSeedPhrase
+                            }
+                        },
+                    )
+                    .then(if (blurRadius > 0.05f) Modifier.blur(blurRadius.dp) else Modifier),
+                verticalArrangement = Arrangement.spacedBy(SeedGridRowGap),
+            ) {
+                words.chunked(columns).forEachIndexed { rowIndex, rowWords ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(SeedGridColumnGap),
+                    ) {
+                        rowWords.forEachIndexed { columnIndex, word ->
+                            val number = rowIndex * columns + columnIndex + 1
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .then(
+                                        if (revealed) {
+                                            Modifier.clearAndSetSemantics {
+                                                contentDescription = "$number. $word"
+                                                traversalIndex = number.toFloat()
+                                            }
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.micro),
+                            ) {
+                                Text(
+                                    text = "%02d".format(number),
+                                    style = indexStyle.scaledBy(scale),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f * fade),
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.width(indexWidth * scale),
+                                )
+                                Text(
+                                    text = if (revealed) word else "••••••",
+                                    style = wordStyle.scaledBy(scale),
+                                    color = if (revealed) {
+                                        MaterialTheme.colorScheme.onSurface
                                     } else {
-                                        Modifier
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f * fade)
                                     },
-                                ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.micro),
-                        ) {
-                            Text(
-                                text = "%02d".format(number),
-                                style = indexStyle.scaledBy(scale),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f * fade),
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.width(indexWidth * scale),
-                            )
-                            Text(
-                                text = if (revealed) word else "••••••",
-                                style = wordStyle.scaledBy(scale),
-                                color = if (revealed) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f * fade)
-                                },
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.weight(1f),
-                            )
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                     }
                 }
@@ -1470,8 +1502,8 @@ internal fun FirstMintStageContent(
             ),
         )
         OnboardingStepHeader(
-            title = "Pick your first mint.",
-            subhead = "Mints issue your ecash and redeem it for Bitcoin. Add more anytime in Settings.",
+            title = bahaString(R.string.ui_pick_your_first_mint),
+            subhead = bahaString(R.string.ui_mints_issue_your_ecash_and_redeem_it_for_bitcoin_add_more_anytime),
             modifier = Modifier
                 .riseIn(rememberAppeared(), index = 0)
                 .padding(top = OnboardingMetrics.TitleGap),
@@ -1532,7 +1564,7 @@ private fun FirstMintList(
             // two stay centered and share press feedback on both platforms.
             GhostButton(
                 context = TextButtonContext.Screen,
-                text = "Add by URL",
+                text = bahaString(R.string.ui_add_by_url),
                 onClick = { state.customInputOpen = true },
                 enabled = !busy,
                 leadingIcon = Icons.Outlined.Add,
@@ -1572,11 +1604,11 @@ private fun FirstMintList(
                                 state.customDraft = state.customDraft.updateInput(it.trim())
                             }
                         }) {
-                            Icon(Icons.Outlined.ContentPaste, contentDescription = "Paste")
+                            Icon(Icons.Outlined.ContentPaste, contentDescription = bahaString(R.string.ui_paste))
                         }
                     } else {
                         IconButton(onClick = state::commitCustomUrl) {
-                            Icon(Icons.Outlined.ArrowCircleRight, contentDescription = "Add mint")
+                            Icon(Icons.Outlined.ArrowCircleRight, contentDescription = bahaString(R.string.ui_add_mint))
                         }
                     }
                 },
@@ -1607,7 +1639,7 @@ private fun FirstMintList(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = "Connecting to ${shortenMintUrl(addingMintUrl)}…",
+                    text = bahaString(R.string.ui_connecting_mint, shortenMintUrl(addingMintUrl)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1657,7 +1689,7 @@ private fun MintSelectRow(
         // Selection glyph morphs instead of hard-cutting (symbol-replace parity).
         IconSwap(
             icon = if (selected) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
-            contentDescription = if (selected) "Selected" else "Not selected",
+            contentDescription = if (selected) bahaString(R.string.ui_selected) else bahaString(R.string.ui_not_selected),
             tint = if (selected) {
                 MaterialTheme.colorScheme.onSurface
             } else {

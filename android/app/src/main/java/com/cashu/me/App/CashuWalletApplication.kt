@@ -1,6 +1,7 @@
 package com.cashu.me.App
 
 import android.app.Application
+import com.cashu.me.Core.BahaLocale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,6 +20,7 @@ open class CashuWalletApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        BahaLocale.initialize(this)
         if (!createContainerAutomatically) return
         // AppContainer loads DataStore-backed settings and cached wallet JSON.
         // Construct it away from the main thread so Application.onCreate can

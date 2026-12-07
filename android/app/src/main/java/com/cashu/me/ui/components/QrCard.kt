@@ -1,5 +1,8 @@
 package com.cashu.me.ui.components
 
+import com.cashu.me.Core.bahaString
+import com.cashu.me.R
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -67,7 +70,7 @@ fun QrCard(
                 .clip(MaterialTheme.shapes.large)
                 .background(Color.White)
                 .semantics {
-                    contentDescription = "QR code. Long press for copy and share options."
+                    contentDescription = bahaString(R.string.ui_qr_copy_share_description)
                 }
                 .combinedClickable(
                     onClick = {},
@@ -76,7 +79,7 @@ fun QrCard(
                         menuOpen = true
                     },
                     onClickLabel = null,
-                    onLongClickLabel = "Show options",
+                    onLongClickLabel = bahaString(R.string.ui_show_options),
                 )
                 .padding(CashuTheme.spacing.comfortable)
                 .size(size),
@@ -94,7 +97,7 @@ fun QrCard(
             shape = MaterialTheme.shapes.large,
         ) {
             DropdownMenuItem(
-                text = { Text("Copy") },
+                text = { Text(stringResource(R.string.ui_copy)) },
                 leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
                 onClick = {
                     menuOpen = false
@@ -103,7 +106,7 @@ fun QrCard(
                 },
             )
             DropdownMenuItem(
-                text = { Text("Share") },
+                text = { Text(stringResource(R.string.ui_share)) },
                 leadingIcon = { Icon(Icons.Outlined.IosShare, contentDescription = null) },
                 onClick = {
                     menuOpen = false

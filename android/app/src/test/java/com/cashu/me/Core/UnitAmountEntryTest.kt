@@ -96,12 +96,12 @@ class UnitAmountEntryTest {
     }
 
     @Test
-    fun integerPartStopsAtTwelveDigits() {
-        val maxed = "999999999999"
+    fun integerPartStopsAtSixteenDigitsForRialAndDollar() {
+        val maxed = "9999999999999999"
         assertEquals(maxed, UnitAmountEntry.append("9", maxed, 2))
         assertEquals(maxed, UnitAmountEntry.append("9", maxed, 0))
         // Still extendable into the fraction.
-        assertEquals("999999999999.9", UnitAmountEntry.append("9", "999999999999.", 2))
+        assertEquals("9999999999999999.9", UnitAmountEntry.append("9", "9999999999999999.", 2))
     }
 
     /**
@@ -110,8 +110,8 @@ class UnitAmountEntryTest {
      */
     @Test
     fun oversizedRawClampsInsteadOfCollapsingToZero() {
-        assertEquals(99_999_999_999_999L, UnitAmountEntry.baseUnits("99999999999999999999", 2))
-        assertEquals(999_999_999_999L, UnitAmountEntry.baseUnits("99999999999999999999", 0))
+        assertEquals(999_999_999_999_999_999L, UnitAmountEntry.baseUnits("99999999999999999999", 2))
+        assertEquals(9_999_999_999_999_999L, UnitAmountEntry.baseUnits("99999999999999999999", 0))
     }
 
     @Test

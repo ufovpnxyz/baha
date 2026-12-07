@@ -1,5 +1,9 @@
 package com.cashu.me.ui.send
 
+import com.cashu.me.ui.components.WalletAmountDisplay
+import com.cashu.me.ui.components.LocalWalletAmountDisplay
+import com.cashu.me.Core.bahaString
+import com.cashu.me.ui.components.walletUiLabel
 import com.cashu.me.Core.PendingSendRecovery
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -74,6 +78,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cashu.me.Core.AmountDisplayPrimary
 import com.cashu.me.Core.AmountFormatter
+import com.cashu.me.Core.fiatDecimals
 import com.cashu.me.Core.AmountlessMeltBlock
 import com.cashu.me.Core.AmountlessMeltBlockPresentation
 import com.cashu.me.Core.CashuRequestAcquireResult
@@ -226,6 +231,7 @@ fun UnifiedSendScreen(
     val settings by settingsManager.state.collectAsState()
     val priceState by priceService.state.collectAsState()
     val formatter = remember { AmountFormatter() }
+    val walletAmounts = LocalWalletAmountDisplay.current
     val unsupportedCashuRequestUnit =
         stringResource(R.string.send_cashu_request_unsupported_unit)
     val scope = rememberCoroutineScope()
@@ -272,12 +278,11 @@ fun UnifiedSendScreen(
         mutableStateOf<CashuRequestFeeEstimate>(CashuRequestFeeEstimate.Unrequested)
     }
 
-    val entryFiatPrice = priceState.btcPrice.takeIf {
-        settings.showFiatBalance && it > 0
-    }
+    val entryFiatPrice = priceState.entryPrice(settings.bitcoinPriceCurrency)
     val entryContext = UnifiedSendAmountEntry.context(
         preferredPrimary = settings.amountDisplayPrimary,
         btcPrice = entryFiatPrice ?: 0.0,
+        fiatCurrency = settings.bitcoinPriceCurrency,
     )
     var previousEntryContext by remember { mutableStateOf(entryContext) }
     val enteredAmount = UnifiedSendAmountEntry.amountSats(amount, entryContext)
@@ -594,8 +599,9 @@ fun UnifiedSendScreen(
 
     // Re-express an in-progress amount when fiat entry becomes available (or
     // the saved primary changes), preserving the economic amount through sats.
-    LaunchedEffect(entryContext.primary, entryContext.btcPrice) {
-        if (previousEntryContext.primary != entryContext.primary) {
+    LaunchedEffect(entryContext) {
+        if (previousEntryContext.primary != entryContext.primary ||
+            previousEntryContext.fiatCurrency != entryContext.fiatCurrency) {
             amount = UnifiedSendAmountEntry.convert(
                 raw = amount,
                 from = previousEntryContext,
@@ -750,10 +756,10 @@ fun UnifiedSendScreen(
         val showsConnectMint = status == null && step == SendStep.Input && walletState.mints.isEmpty()
         if (!showsConnectMint) {
             SheetHeader(
-                title = if (creqFromScan) "Pay Cashu Request" else "Send",
+                title = if (creqFromScan) bahaString(R.string.ui_pay_cashu_request) else bahaString(R.string.ui_send),
                 navigationIcon = Icons.AutoMirrored.Outlined.ArrowBack
                     .takeIf { status == null && step != SendStep.Input },
-                navigationContentDescription = "Back",
+                navigationContentDescription = bahaString(R.string.ui_back),
                 onNavigationClick = ::goBack,
             )
             val recipient = if (step != SendStep.Input && !creqFromScan) {
@@ -983,7 +989,7 @@ fun UnifiedSendScreen(
                                             displayedCashuRequestFeeEstimate.amountEntryPresentation(
                                                 usesNetworkRoute = cashuRoute is CashuPaymentRequestRoute.AcquireThenPay,
                                             ) { fee ->
-                                                formatter.formatWalletSats(fee, settings.useBitcoinSymbol)
+                                                walletAmounts.fee(formatter, fee)
                                             }
                                         },
                                         onContinue = onContinue@{
@@ -1027,9 +1033,9 @@ fun UnifiedSendScreen(
                                 mintBalance = activeMint?.balance ?: 0L,
                                 formatter = formatter,
                                 useBitcoinSymbol = settings.useBitcoinSymbol,
-                                preferredPrimary = settings.amountDisplayPrimary,
+                                preferredPrimary = settings.selectedBalancePrimary,
                                 showFiat = settings.showFiatBalance,
-                                btcPrice = priceState.btcPrice,
+                                btcPrice = priceState.displayPrice(settings.bitcoinPriceCurrency),
                                 currencyCode = priceState.currencyCode,
                                 onPay = { pay() },
                             )
@@ -1058,7 +1064,7 @@ fun UnifiedSendScreen(
         MintPickerSheet(
             mints = cashuTargetMintPreviews,
             activeMintUrl = selectedCashuTargetMintUrl,
-            title = "Add a mint to pay",
+            title = bahaString(R.string.ui_add_a_mint_to_pay),
             mintSubtitle = { "Not in your wallet yet" },
             onSelect = { mint ->
                 if (mint != null) {
@@ -1114,22 +1120,26 @@ private fun SendStatusTerminal(
     // where it resolves.
     val awaitingMint = failure?.awaitsMintConfirmation == true
     val viewHistory = onViewHistory?.takeIf { awaitingMint }
-    val successAmount = if (status is SendStatus.Sent && !settlementPending) {
-        status.details.rows.firstOrNull { it.key == SendPaymentDetailKey.Amount }
-            ?.takeIf { it.value is SendPaymentDetailValue.Sats || it.value is SendPaymentDetailValue.Text }
-            ?.let { formatPaymentDetail(it, formatter, useBitcoinSymbol) }
+    val walletAmounts = LocalWalletAmountDisplay.current
+    val successValue = if (status is SendStatus.Sent && !settlementPending) {
+        status.details.rows.firstOrNull { it.key == SendPaymentDetailKey.Amount }?.value
     } else null
+    val shownAmount = (successValue as? SendPaymentDetailValue.Sats)?.let {
+        walletAmounts.amount(formatter, it.amount, "sat", useBitcoinSymbol)
+    }
+    val successAmount = shownAmount?.primary ?: (successValue as? SendPaymentDetailValue.Text)?.text
     PaymentStatusScreen(
         modifier = modifier,
         successAmount = successAmount,
+        successSecondaryAmount = shownAmount?.secondary,
         phase = when (status) {
             is SendStatus.Sending -> PaymentStatusPhase.Processing
             is SendStatus.Sent -> PaymentStatusPhase.Success
             is SendStatus.Failed -> PaymentStatusPhase.Failure
         },
         title = when (status) {
-            is SendStatus.Sending -> "Processing…"
-            is SendStatus.Sent -> if (settlementPending) "Payment processing" else "Payment sent"
+            is SendStatus.Sending -> bahaString(R.string.ui_processing)
+            is SendStatus.Sent -> if (settlementPending) bahaString(R.string.ui_payment_processing) else bahaString(R.string.ui_payment_sent)
             is SendStatus.Failed -> status.message.title ?: "Payment failed"
         },
         detail = when {
@@ -1143,8 +1153,8 @@ private fun SendStatusTerminal(
         awaitingMint = awaitingMint,
         doneLabel = when {
             viewHistory != null -> "View in history"
-            failure != null && !failure.isTerminal -> "Try again"
-            else -> "Done"
+            failure != null && !failure.isTerminal -> bahaString(R.string.ui_try_again)
+            else -> bahaString(R.string.ui_done)
         },
         onDone = when (status) {
             is SendStatus.Sending -> null
@@ -1164,14 +1174,16 @@ internal fun SendPaymentDetailRows(
     useBitcoinSymbol: Boolean,
     showAmount: Boolean = true,
 ) {
+    val walletAmounts = LocalWalletAmountDisplay.current
     details.rows.filter { showAmount || it.key != SendPaymentDetailKey.Amount }.forEach { row ->
         val loading = row.value == SendPaymentDetailValue.Pending
-        val value = formatPaymentDetail(row, formatter, useBitcoinSymbol)
+        val value = formatPaymentDetail(row, formatter, useBitcoinSymbol, walletAmounts)
         InspectorRow(
-            label = row.label,
+            label = walletUiLabel(row.label),
+            monetaryValue = row.value is SendPaymentDetailValue.Sats,
             value = value,
             modifier = if (loading) {
-                Modifier.semantics { stateDescription = "Loading" }
+                Modifier.semantics { stateDescription = bahaString(R.string.ui_loading_state) }
             } else {
                 Modifier
             },
@@ -1185,16 +1197,21 @@ private fun formatPaymentDetail(
     row: SendPaymentDetailRow,
     formatter: AmountFormatter,
     useBitcoinSymbol: Boolean,
+    walletAmounts: WalletAmountDisplay,
 ): String = when (val detailValue = row.value) {
     SendPaymentDetailValue.Pending -> ""
-    SendPaymentDetailValue.Unavailable -> "Unavailable"
+    SendPaymentDetailValue.Unavailable -> bahaString(R.string.ui_unavailable)
     is SendPaymentDetailValue.Text -> detailValue.text
     is SendPaymentDetailValue.Sats -> {
-        val formatted = formatter.formatWalletSats(detailValue.amount, useBitcoinSymbol)
+        val formatted = if (row.key in FeeDetailKeys) {
+            walletAmounts.fee(formatter, detailValue.amount)
+        } else {
+            walletAmounts.amount(formatter, detailValue.amount, "sat", useBitcoinSymbol).primary
+        }
         when {
-            detailValue.excludesMintFees -> "$formatted + mint fees"
-            detailValue.isUpperBound -> "Up to $formatted"
-            row.key in FeeDetailKeys && detailValue.amount == 0L -> "No fee"
+            detailValue.excludesMintFees -> bahaString(R.string.ui_plus_mint_fees, formatted)
+            detailValue.isUpperBound -> bahaString(R.string.baha_fee_limit, formatted)
+            row.key in FeeDetailKeys && detailValue.amount == 0L -> bahaString(R.string.ui_no_fee)
             else -> formatted
         }
     }
@@ -1229,9 +1246,9 @@ private fun InputFace(
                 // Circled down arrow — same glyph and .section scale as the
                 // iOS zero-balance Send sheet.
                 icon = Icons.Outlined.ArrowCircleDown,
-                title = "Nothing to send yet",
-                supporting = "Receive some ecash before you can send.",
-                actionLabel = "Receive",
+                title = bahaString(R.string.ui_nothing_to_send_yet),
+                supporting = bahaString(R.string.ui_receive_before_send),
+                actionLabel = bahaString(R.string.ui_receive),
                 onAction = onReceive,
                 prominentAction = true,
                 fillHeight = false,
@@ -1268,7 +1285,7 @@ private fun InputFace(
                 .fillMaxWidth()
                 .padding(vertical = CashuTheme.spacing.default)
                 .testTag(UiTestTags.SendDestination),
-            placeholder = "Address, invoice, or Cashu Request",
+            placeholder = bahaString(R.string.ui_address_invoice_or_cashu_request),
             singleLine = false,
             maxLines = 4,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
@@ -1287,10 +1304,10 @@ private fun InputFace(
                     ) { hasInput ->
                         if (hasInput) {
                             IconButton(onClick = onClear) {
-                                Icon(Icons.Outlined.Cancel, contentDescription = "Clear")
+                                Icon(Icons.Outlined.Cancel, contentDescription = bahaString(R.string.ui_clear))
                             }
                         } else {
-                            GhostButton(context = TextButtonContext.Compact, text = "Paste", onClick = onPaste)
+                            GhostButton(context = TextButtonContext.Compact, text = bahaString(R.string.ui_paste), onClick = onPaste)
                         }
                     }
                 }
@@ -1305,26 +1322,26 @@ private fun InputFace(
         Column(verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.default)) {
             MethodActionRow(
                 icon = Icons.Outlined.QrCodeScanner,
-                title = "Scan",
-                subtitle = "Scan an invoice, address, or request",
+                title = bahaString(R.string.ui_scan),
+                subtitle = bahaString(R.string.ui_scan_an_invoice_address_or_request),
                 accessibilityLabel = "Scan. Scan QR code",
                 onClick = onScan,
             )
             MethodActionRow(
                 icon = Icons.Outlined.Payments,
-                title = "Ecash",
-                subtitle = "Create ecash to share",
+                title = bahaString(R.string.ui_ecash),
+                subtitle = bahaString(R.string.ui_create_ecash_to_share),
                 accessibilityLabel = "Ecash. Create ecash",
                 onClick = onSendEcash,
             )
             MethodActionRow(
                 icon = Icons.Outlined.Nfc,
-                title = "Tap",
-                subtitle = "Pay contactlessly with NFC",
+                title = bahaString(R.string.ui_tap),
+                subtitle = bahaString(R.string.ui_pay_contactlessly_with_nfc),
                 accessibilityLabel = "Tap. Contactless, tap to pay nearby",
                 onClick = onContactless,
                 enabled = hasNfc,
-                status = if (hasNfc) null else "Unavailable",
+                status = if (hasNfc) null else bahaString(R.string.ui_unavailable),
             )
         }
     }
@@ -1345,7 +1362,7 @@ private fun ToRow(destination: String, modifier: Modifier = Modifier) {
             .clearAndSetSemantics { contentDescription = "Recipient $destination" },
     ) {
         Text(
-            text = "To",
+            text = bahaString(R.string.ui_to),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1365,13 +1382,15 @@ private fun EstimatedCashuRequestFeeRow(
     presentation: CashuRequestFeePresentation,
     modifier: Modifier = Modifier,
 ) {
+    val value = walletUiLabel(presentation.value)
     InspectorRow(
-        label = "Estimated fee",
-        value = presentation.value,
+        monetaryValue = true,
+        label = bahaString(R.string.ui_estimated_fee),
+        value = value,
         valueMonospaced = presentation.valueMonospaced,
         loading = presentation.loading,
         modifier = modifier.semantics(mergeDescendants = true) {
-            stateDescription = if (presentation.loading) "Calculating" else presentation.value
+            stateDescription = if (presentation.loading) bahaString(R.string.ui_calculating) else value
         },
     )
 }
@@ -1462,7 +1481,7 @@ private fun AmountFace(
                 buttonText = "Continue",
                 onButtonClick = onContinue,
                 modifier = Modifier.leavingRoomAbove(amountHeroHeight(AmountScale.Compact) + noteRoom),
-                decimals = if (isFiatEntry) 2 else 0,
+                decimals = if (isFiatEntry) fiatDecimals(fiatCurrencyCode) else 0,
                 buttonEnabled = validation == UnifiedSendAmountValidation.Valid && !isFindingMax,
             )
         }
@@ -1555,7 +1574,7 @@ private fun ConfirmFace(
                 quoteFailed -> ConfirmCautionFace(
                     message = quoteError.orEmpty(),
                     detail = if (quoteErrorInsufficient && mint != null) {
-                        "You have ${formatter.formatWalletSats(mintBalance, useBitcoinSymbol)} in ${mint.name}."
+                        bahaString(R.string.ui_balance_at_mint, formatter.formatWalletSats(mintBalance, useBitcoinSymbol), mint.name)
                     } else {
                         null
                     },
@@ -1564,7 +1583,7 @@ private fun ConfirmFace(
                 // situation as a refused quote — the same face, not a banner
                 // (iOS renders the identical treatment).
                 insufficient -> ConfirmCautionFace(
-                    message = "Not enough balance.",
+                    message = bahaString(R.string.ui_not_enough_balance),
                     detail = "This mint holds ${formatter.formatWalletSats(mintBalance, useBitcoinSymbol)}; " +
                         "the payment reserves up to ${formatter.formatWalletSats(total, useBitcoinSymbol)}.",
                 )
@@ -1597,7 +1616,7 @@ private fun ConfirmFace(
             if (isMelt) {
                 if (isOnchain && rail != null) {
                     InspectorRow(
-                        label = "To",
+                        label = bahaString(R.string.ui_to),
                         value = PaymentRequestDecoder.shortRepresentation(
                             "",
                             (rail as LockedRail.Melt).decoded,
@@ -1608,54 +1627,58 @@ private fun ConfirmFace(
                 quote?.let {
                     val summary = MeltPaymentSummary(it)
                     InspectorRow(
-                        label = "Network fee",
-                        value = "Up to ${formatter.formatWalletSats(it.feeReserve, useBitcoinSymbol)}",
+                        monetaryValue = true,
+                        label = bahaString(R.string.ui_network_fee),
+                        value = bahaString(R.string.baha_fee_limit, LocalWalletAmountDisplay.current.fee(formatter, it.feeReserve)),
                         valueMonospaced = true,
                     )
                     InspectorRow(
                         label = summary.totalLabel,
                         value = summary.total?.let { total ->
-                            "${formatter.formatWalletSats(total, useBitcoinSymbol)} + mint fees"
-                        } ?: "Unavailable",
+                            "${LocalWalletAmountDisplay.current.amount(formatter, total, "sat", useBitcoinSymbol).primary} + mint fees"
+                        } ?: bahaString(R.string.ui_unavailable),
                         valueMonospaced = true,
                     )
                 }
             } else {
                 InspectorRow(
-                    label = "Amount",
+                    monetaryValue = true,
+                    label = bahaString(R.string.ui_amount),
                     value = cashuAmountLabel
                         ?: formatter.formatWalletSats(amountSats, useBitcoinSymbol),
                     valueMonospaced = true,
                 )
                 if (mint != null) {
                     InspectorRow(
-                        label = "Mint",
+                        label = bahaString(R.string.ui_mint),
                         value = mint.name,
                     )
                 }
                 if (!creqDescription.isNullOrBlank()) {
-                    InspectorRow(label = "Memo", value = creqDescription)
+                    InspectorRow(label = bahaString(R.string.ui_memo), value = creqDescription)
                 }
+                val walletAmounts = LocalWalletAmountDisplay.current
                 val feePresentation = cashuRequestFeeEstimate.presentation { fee ->
-                    formatter.formatWalletSats(fee, useBitcoinSymbol)
+                    walletAmounts.fee(formatter, fee)
                 }
                 InspectorRow(
-                    label = "Fee",
+                    monetaryValue = true,
+                    label = bahaString(R.string.ui_fee),
                     value = feePresentation.value,
                     valueMonospaced = feePresentation.valueMonospaced,
                     loading = feePresentation.loading,
                 )
                 when (val route = cashuRoute) {
                     is CashuPaymentRequestRoute.PayWithEcash -> {
-                        InspectorRow(label = "Route", value = "Pay from ${route.mint.name}")
+                        InspectorRow(label = bahaString(R.string.ui_route), value = "Pay from ${route.mint.name}")
                     }
                     is CashuPaymentRequestRoute.PayBolt11Fallback -> {
-                        InspectorRow(label = "Route", value = "Use Lightning fallback")
+                        InspectorRow(label = bahaString(R.string.ui_route), value = bahaString(R.string.ui_use_lightning_fallback))
                     }
                     is CashuPaymentRequestRoute.AcquireThenPay -> {
                         InspectorRow(
-                            label = "Route",
-                            value = if (route.addsNewMint) "Add requested mint" else "Fund target mint",
+                            label = bahaString(R.string.ui_route),
+                            value = if (route.addsNewMint) bahaString(R.string.ui_add_requested_mint) else bahaString(R.string.ui_fund_target_mint),
                         )
                     }
                     CashuPaymentRequestRoute.MissingAmount,
@@ -1675,7 +1698,7 @@ private fun ConfirmFace(
             CashuPaymentRequestRoute.MissingAmount -> {
                 Spacer(Modifier.height(CashuTheme.spacing.default))
                 InlineNotice(
-                    text = "This Cashu Request does not include an amount. Enter an amount before paying.",
+                    text = bahaString(R.string.ui_this_cashu_request_does_not_include_an_amount_enter_an_amount_bef),
                     severity = NoticeSeverity.Caution,
                 )
             }
@@ -1684,11 +1707,11 @@ private fun ConfirmFace(
                 InlineNotice(
                     text = when {
                         cashuRoute.targetMintUrl == null && cashuRoute.mintUrls.isEmpty() ->
-                            "This request does not name a mint and no wallet mint can fund it."
+                            bahaString(R.string.ui_this_request_does_not_name_a_mint_and_no_wallet_mint_can_fund_it)
                         cashuRoute.addsNewMint ->
-                            "The requested mint will be added and funded before payment."
+                            bahaString(R.string.ui_the_requested_mint_will_be_added_and_funded_before_payment)
                         else ->
-                            "The target mint will be funded before payment."
+                            bahaString(R.string.ui_the_target_mint_will_be_funded_before_payment)
                     },
                     severity = if (
                         cashuRoute.targetMintUrl == null && cashuRoute.mintUrls.isEmpty()
@@ -1699,7 +1722,7 @@ private fun ConfirmFace(
                     },
                 )
                 if (!cashuRoute.addsNewMint && canPickMint) {
-                    GhostButton(context = TextButtonContext.Compact, text = "Choose another mint", onClick = onPickMint)
+                    GhostButton(context = TextButtonContext.Compact, text = bahaString(R.string.ui_choose_another_mint_2), onClick = onPickMint)
                 }
             }
             is CashuPaymentRequestRoute.PayBolt11Fallback -> {
@@ -1735,16 +1758,16 @@ private fun ConfirmFace(
             // invoice fixes the amount — a mint that can cover it (picking
             // re-fetches the quote). Neither state offers a futile retry.
             shortfall && onChangeAmount != null -> PrimaryButton(
-                text = "Change Amount",
+                text = bahaString(R.string.ui_change_amount),
                 onClick = onChangeAmount,
             )
             shortfall && canPickMint -> PrimaryButton(
-                text = "Choose Another Mint",
+                text = bahaString(R.string.ui_choose_another_mint),
                 onClick = onPickMint,
             )
             // Retry only where it can work (network, mint down).
             quoteFailed && !quoteErrorInsufficient -> PrimaryButton(
-                text = "Retry Quote",
+                text = bahaString(R.string.ui_retry_quote),
                 onClick = onRetryQuote,
             )
             !isMelt -> SecondaryButton(
@@ -1954,7 +1977,7 @@ private fun TopUpQuoteSheet(
             verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.default),
         ) {
             Text(
-                text = "Top up mint",
+                text = bahaString(R.string.ui_top_up_mint),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -1966,7 +1989,7 @@ private fun TopUpQuoteSheet(
             }
             QrCard(content = liveQuote.request, shareSubject = "Top-up request", staticOnly = true)
             Text(
-                text = "Pay this invoice to fund the mint and complete the Cashu Request.",
+                text = bahaString(R.string.ui_pay_this_invoice_to_fund_the_mint_and_complete_the_cashu_request),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -1975,9 +1998,9 @@ private fun TopUpQuoteSheet(
                 Text(
                     text = when (phase) {
                         CashuRequestTopUpPhase.AwaitingPayment -> ""
-                        CashuRequestTopUpPhase.PayingRequest -> "Payment received — paying request…"
-                        CashuRequestTopUpPhase.Failed -> "Cashu Request payment is not complete."
-                        CashuRequestTopUpPhase.Done -> "Payment sent"
+                        CashuRequestTopUpPhase.PayingRequest -> bahaString(R.string.ui_payment_received_paying_request)
+                        CashuRequestTopUpPhase.Failed -> bahaString(R.string.ui_cashu_request_payment_is_not_complete)
+                        CashuRequestTopUpPhase.Done -> bahaString(R.string.ui_payment_sent)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1988,17 +2011,17 @@ private fun TopUpQuoteSheet(
                 InlineNotice(text = it, severity = errorSeverity)
             }
             when (phase) {
-                CashuRequestTopUpPhase.AwaitingPayment -> PrimaryButton(text = "Done", onClick = onDismiss)
+                CashuRequestTopUpPhase.AwaitingPayment -> PrimaryButton(text = bahaString(R.string.ui_done), onClick = onDismiss)
                 CashuRequestTopUpPhase.PayingRequest -> PrimaryButton(
-                    text = "Completing payment…",
+                    text = bahaString(R.string.ui_completing_payment),
                     onClick = {},
                     enabled = false,
                 )
                 CashuRequestTopUpPhase.Failed -> PrimaryButton(
-                    text = "Try again",
+                    text = bahaString(R.string.ui_try_again),
                     onClick = { retryGeneration += 1 },
                 )
-                CashuRequestTopUpPhase.Done -> PrimaryButton(text = "Sent", onClick = {}, enabled = false)
+                CashuRequestTopUpPhase.Done -> PrimaryButton(text = bahaString(R.string.ui_sent), onClick = {}, enabled = false)
             }
         }
     }

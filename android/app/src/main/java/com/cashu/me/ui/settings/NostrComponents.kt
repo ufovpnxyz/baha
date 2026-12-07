@@ -1,5 +1,8 @@
 package com.cashu.me.ui.settings
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -77,10 +80,10 @@ internal fun NostrKeySection(
     onImportKey: () -> Unit,
     onResetToSeed: () -> Unit,
 ) {
-    SectionHeader("Nostr key")
+    SectionHeader(stringResource(R.string.ui_nostr_key))
     if (isReady) {
         KeyCard(
-            title = "Nostr key",
+            title = bahaString(R.string.ui_nostr_key),
             pubkey = npub,
             status = if (signerType == NostrSignerType.Seed) {
                 KeyCardStatus.SeedBacked
@@ -101,7 +104,7 @@ internal fun NostrKeySection(
     }
     SettingsFooterText("Your Lightning address and npub.cash come from this key.")
 
-    SectionHeader("Key source")
+    SectionHeader(stringResource(R.string.ui_key_source))
     Column(modifier = Modifier.selectableGroup()) {
         NostrSignerType.entries.forEach { type ->
             SelectionRow(
@@ -119,14 +122,14 @@ internal fun NostrKeySection(
         modifier = Modifier.animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
     ) {
         NavRow(
-            title = "Generate new key",
+            title = bahaString(R.string.ui_generate_new_key),
             leadingIcon = Icons.Outlined.AddCircleOutline,
             showChevron = false,
             enabled = !isMutating,
             onClick = onGenerateKey,
         )
         NavRow(
-            title = "Import key",
+            title = bahaString(R.string.ui_import_key),
             leadingIcon = Icons.Outlined.FileDownload,
             showChevron = false,
             enabled = !isMutating,
@@ -135,7 +138,7 @@ internal fun NostrKeySection(
         // iOS only offers the way back when there is a custom key to leave.
         if (signerType == NostrSignerType.PrivateKey) {
             NavRow(
-                title = "Reset to wallet seed",
+                title = bahaString(R.string.ui_reset_to_wallet_seed),
                 leadingIcon = Icons.Outlined.RestartAlt,
                 showChevron = false,
                 enabled = !isMutating,
@@ -189,7 +192,7 @@ internal fun NostrKeyNotReadyCard() {
             )
         }
         Text(
-            text = "Your Nostr key appears once your wallet finishes setting up.",
+            text = bahaString(R.string.ui_your_nostr_key_appears_once_your_wallet_finishes_setting_up),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -230,7 +233,7 @@ internal fun NostrRelayInputRow(
             IconButton(onClick = onSubmit, enabled = canSubmit) {
                 Icon(
                     imageVector = Icons.Filled.ArrowCircleUp,
-                    contentDescription = "Add relay",
+                    contentDescription = bahaString(R.string.ui_add_relay),
                     tint = if (canSubmit) {
                         MaterialTheme.colorScheme.onSurface
                     } else {
@@ -278,7 +281,7 @@ internal fun NostrRelayRow(
         IconButton(onClick = onCopy) {
             Icon(
                 imageVector = Icons.Outlined.ContentCopy,
-                contentDescription = "Copy relay URL",
+                contentDescription = bahaString(R.string.ui_copy_relay_url),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(CashuTheme.spacing.loose),
             )
@@ -286,7 +289,7 @@ internal fun NostrRelayRow(
         IconButton(onClick = onRemove) {
             Icon(
                 imageVector = Icons.Outlined.DeleteOutline,
-                contentDescription = "Remove relay",
+                contentDescription = bahaString(R.string.ui_remove_relay),
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(CashuTheme.spacing.loose),
             )

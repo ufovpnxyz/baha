@@ -1,5 +1,9 @@
 package com.cashu.me.Views.Components
 
+import com.cashu.me.Core.bahaString
+import com.cashu.me.R
+import com.cashu.me.Core.BahaLocale
+import com.cashu.me.Core.localizedDigits
 import com.cashu.me.ui.components.findActivity
 import android.Manifest
 import android.app.Activity
@@ -96,14 +100,12 @@ data class ScannerQuickAction(
     val onClick: () -> Unit,
 )
 
-const val ScannerDefaultPrompt = "Scan Cashu Token, Payment Request, or Bitcoin Address"
-
 @Composable
 fun ScannerView(
     onClose: () -> Unit,
     onScanned: (String) -> Unit,
     useDeterministicPermission: Boolean = false,
-    promptText: String = ScannerDefaultPrompt,
+    promptText: String = bahaString(R.string.ui_scanner_default_prompt),
     quickActions: List<ScannerQuickAction> = emptyList(),
     // Bumped by the host every time the scanner opens. The exit animation keeps
     // this composable in composition, so a reopen that reverses that exit would
@@ -175,22 +177,22 @@ fun ScannerView(
         CameraPermissionState.Granted -> Unit
         CameraPermissionState.Checking,
         CameraPermissionState.Requesting -> CameraPermissionView(
-            title = "Camera Access",
-            message = "Waiting for permission to use the camera.",
+            title = bahaString(R.string.ui_camera_access),
+            message = bahaString(R.string.ui_camera_waiting),
             showsProgress = true,
             onClose = onClose,
         )
         CameraPermissionState.CanRequest -> CameraPermissionView(
-            title = "Camera Access Needed",
-            message = "Allow camera access to scan QR codes.",
-            actionText = "Allow Camera",
+            title = bahaString(R.string.ui_camera_access_needed),
+            message = bahaString(R.string.ui_camera_allow_scan),
+            actionText = bahaString(R.string.ui_camera_allow),
             onAction = { requestCameraPermission() },
             onClose = onClose,
         )
         CameraPermissionState.NeedsSettings -> CameraPermissionView(
-            title = "Camera Access Needed",
-            message = "Camera access is turned off. Enable it in Settings to scan QR codes.",
-            actionText = "Open Settings",
+            title = bahaString(R.string.ui_camera_access_needed),
+            message = bahaString(R.string.ui_camera_enable_settings),
+            actionText = bahaString(R.string.ui_open_settings),
             onAction = {
                 context.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
@@ -205,9 +207,9 @@ fun ScannerView(
 
     cameraError?.let { message ->
         CameraPermissionView(
-            title = "Camera Unavailable",
+            title = bahaString(R.string.ui_camera_unavailable),
             message = message,
-            actionText = "Try Again",
+            actionText = bahaString(R.string.ui_try_again_title),
             onAction = { cameraError = null },
             onClose = onClose,
         )
@@ -222,7 +224,7 @@ fun ScannerView(
         if (useDeterministicPermission) {
             // Replace only the hardware preview. Keep the production scanner
             // chrome and key shortcuts available to app UI journeys.
-            Text("Camera Ready", color = Color.White, modifier = Modifier.align(Alignment.Center))
+            Text(bahaString(R.string.ui_camera_ready), color = Color.White, modifier = Modifier.align(Alignment.Center))
         } else CameraPreviewScanner(
             onCode = { code ->
                 if (completedScan) return@CameraPreviewScanner
@@ -230,7 +232,9 @@ fun ScannerView(
                 if (trimmed.startsWith("ur:", ignoreCase = true)) {
                     val update = animatedUrDecoder.receivePart(trimmed)
                     animatedProgress = update.progress
-                    animatedError = update.errorMessage
+                    animatedError = update.errorMessage?.let {
+                        if (BahaLocale.current.language == "fa") bahaString(R.string.ui_animated_qr_decode_failed) else it
+                    }
                     update.content?.let { decoded ->
                         completedScan = true
                         haptics.perform(WalletHaptic.Success)
@@ -291,7 +295,7 @@ private fun ScannerStatusOverlay(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "Scanning Animated QR...",
+                    text = bahaString(R.string.ui_scan_animated_qr),
                     color = Color.White,
                     style = MaterialTheme.typography.titleSmall,
                 )
@@ -300,7 +304,7 @@ private fun ScannerStatusOverlay(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    text = "${(progress * 100).toInt()}%",
+                    text = "${(progress * 100).toInt()}%".localizedDigits(),
                     color = Color.White.copy(alpha = 0.8f),
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -443,12 +447,12 @@ private fun ScannerTopBar(
         ) {
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = "Close",
+                contentDescription = bahaString(R.string.ui_close),
                 tint = Color.White,
             )
         }
         Text(
-            text = "Scan QR Code",
+            text = bahaString(R.string.ui_scan_qr_code),
             color = Color.White,
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.align(Alignment.Center),
@@ -503,7 +507,8 @@ private fun CameraPreviewScanner(
                             analyzer,
                         )
                     }.onFailure { error ->
-                        onError(error.message ?: "Unable to start the camera.")
+                        val message = error.message?.takeUnless { BahaLocale.current.language == "fa" }
+                        onError(message ?: bahaString(R.string.ui_camera_start_failed))
                     }
                 },
                 mainExecutor,

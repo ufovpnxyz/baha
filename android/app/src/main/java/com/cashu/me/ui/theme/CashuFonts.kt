@@ -39,6 +39,16 @@ private fun bitcoinSymbol(weight: Int) = Font(
     variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
 )
 
+private val VazirmatnSans = FontFamily(
+    (100..900 step 100).map { weight ->
+        Font(
+            R.font.vazirmatn_rd,
+            FontWeight(weight),
+            variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
+        )
+    },
+)
+
 val GeistSans = FontFamily(
     geistSans(400), geistSans(500), geistSans(600), geistSans(700), geistSans(800),
 )
@@ -126,6 +136,15 @@ data class CashuFonts(
          * interchangeable, so the Material scale's own tracking carries over
          * unchanged — see [CashuTracking.Geist].
          */
+        val Vazirmatn = CashuFonts(
+            sans = VazirmatnSans,
+            mono = GeistMono,
+            capHeightRatio = 1638f / 2048f,
+            ascentRatio = 2100f / 2048f,
+            asteriskDropRatio = 0.19f,
+            tracking = CashuTracking.Geist,
+        )
+
         val Geist = CashuFonts(
             sans = GeistSans,
             mono = GeistMono,

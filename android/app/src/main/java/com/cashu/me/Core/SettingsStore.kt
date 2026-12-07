@@ -37,16 +37,13 @@ class SettingsStore(
 
     internal fun <T> withReadSnapshot(block: () -> T): T = store.withReadSnapshot(block)
 
-    var useBitcoinSymbol: Boolean
-        get() = store.boolean(StorageKeys.settingsUseBitcoinSymbol, true)
-        set(value) = store.putBoolean(StorageKeys.settingsUseBitcoinSymbol, value)
-
     override var showFiatBalance: Boolean
-        get() = store.boolean(StorageKeys.settingsShowFiatBalance, false)
+        get() = store.boolean(StorageKeys.settingsShowFiatBalance, true)
         set(value) = store.putBoolean(StorageKeys.settingsShowFiatBalance, value)
 
     override var bitcoinPriceCurrency: String
-        get() = store.string(StorageKeys.settingsBitcoinPriceCurrency) ?: "USD"
+        get() = store.string(StorageKeys.settingsBitcoinPriceCurrency)
+            ?.takeIf { it in SettingsManager.supportedFiatCurrencies } ?: RialCurrency
         set(value) = store.putString(StorageKeys.settingsBitcoinPriceCurrency, value)
 
     var checkPendingOnStartup: Boolean
@@ -78,7 +75,7 @@ class SettingsStore(
         set(value) = store.putString(StorageKeys.settingsAmountDisplayPrimary, value)
 
     var homeBalancePrimary: String
-        get() = store.string(StorageKeys.settingsHomeBalancePrimary) ?: "sats"
+        get() = store.string(StorageKeys.settingsHomeBalancePrimary) ?: "fiat"
         set(value) = store.putString(StorageKeys.settingsHomeBalancePrimary, value)
 
     var homeBalanceUnit: String
@@ -233,7 +230,8 @@ class SettingsStore(
         set(value) = store.putBoolean(StorageKeys.priceEnabled, value)
 
     override var priceCurrencyCode: String
-        get() = store.string(StorageKeys.priceCurrencyCode) ?: bitcoinPriceCurrency
+        get() = store.string(StorageKeys.priceCurrencyCode)
+            ?.takeIf { it in SettingsManager.supportedFiatCurrencies } ?: bitcoinPriceCurrency
         set(value) = store.putString(StorageKeys.priceCurrencyCode, value.uppercase())
 
     override fun cachedPrice(currency: String): Double? {
@@ -253,6 +251,15 @@ class SettingsStore(
     override fun setCachedPrice(price: Double, currency: String) {
         val normalized = currency.uppercase()
         store.putString(StorageKeys.priceCachedBTC(normalized), price.toString())
+    }
+
+    override fun cachedPriceSource(currency: String): PriceSource? {
+        val name = store.string(StorageKeys.priceCachedSource(currency))
+        return PriceSource.entries.firstOrNull { it.name == name }
+    }
+
+    override fun setCachedPriceSource(source: PriceSource, currency: String) {
+        store.putString(StorageKeys.priceCachedSource(currency), source.name)
     }
 
     override fun cachedPriceDate(currency: String): Long? {

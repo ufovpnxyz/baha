@@ -1,5 +1,7 @@
 package com.cashu.me.ui.settings
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import android.content.ClipData
 import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
@@ -25,6 +27,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -107,13 +112,13 @@ fun BackupSeedSheet(
                     ),
                 verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.section),
             ) {
-                SheetHeader(title = "Backup Wallet")
+                SheetHeader(title = bahaString(R.string.ui_backup_wallet))
 
                 Text(
                     text = if (revealed) {
-                        "Write down these words in order and store them somewhere safe. Do not share them with anyone."
+                        bahaString(R.string.ui_write_down_these_words_in_order_and_store_them_somewhere_safe_do)
                     } else {
-                        "Your recovery phrase is the only way to restore your wallet. Keep it private and stored somewhere safe. Never share it with anyone."
+                        bahaString(R.string.ui_your_recovery_phrase_is_the_only_way_to_restore_your_wallet_keep)
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -126,35 +131,37 @@ fun BackupSeedSheet(
                     enter = fadeIn(revealEnterSpec),
                     exit = fadeOut(revealExitSpec),
                 ) {
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = minimumWordWidth),
-                        horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.snug),
-                        verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.snug),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 260.dp),
-                    ) {
-                        itemsIndexed(words, key = { index, _ -> index }) { index, word ->
-                            Text(
-                                text = "${index + 1}. $word",
-                                style = wordStyle,
-                                maxLines = 1,
-                                softWrap = false,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(
-                                        color = MaterialTheme.colorScheme.surfaceContainer,
-                                        shape = MaterialTheme.shapes.medium,
-                                    )
-                                    .padding(CashuTheme.spacing.default),
-                            )
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = minimumWordWidth),
+                            horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.snug),
+                            verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.snug),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 260.dp),
+                        ) {
+                            itemsIndexed(words, key = { index, _ -> index }) { index, word ->
+                                Text(
+                                    text = "${index + 1}. $word",
+                                    style = wordStyle,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            color = MaterialTheme.colorScheme.surfaceContainer,
+                                            shape = MaterialTheme.shapes.medium,
+                                        )
+                                        .padding(CashuTheme.spacing.default),
+                                )
+                            }
                         }
                     }
                 }
 
                 PrimaryButton(
-                    text = if (revealed) "Copy Recovery Phrase" else "Reveal Recovery Phrase",
+                    text = if (revealed) bahaString(R.string.ui_copy_recovery_phrase) else bahaString(R.string.ui_reveal_recovery_phrase),
                     onClick = {
                         if (revealed) {
                             authenticate("Copy your seed phrase") {
@@ -163,7 +170,7 @@ fun BackupSeedSheet(
                                         ClipEntry(ClipData.newPlainText("Recovery phrase", revealedText)),
                                     )
                                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    confirmationToastController?.show("Copied recovery phrase")
+                                    confirmationToastController?.show(bahaString(R.string.ui_copied_recovery_phrase))
                                 }
                             }
                         } else {

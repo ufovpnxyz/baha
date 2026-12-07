@@ -1,11 +1,15 @@
 package com.cashu.me.Core
 
-import kotlin.math.roundToLong
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 internal data class BitcoinAmountEntryContext(
     val primary: AmountDisplayPrimary,
     val btcPrice: Double,
-)
+    val fiatCurrency: String = DollarCurrency,
+) {
+    val fiatDecimals: Int get() = fiatDecimals(fiatCurrency)
+}
 
 /**
  * Shared conversion boundary for sat-denominated amount-entry surfaces.
@@ -14,7 +18,7 @@ internal data class BitcoinAmountEntryContext(
  * quote and payment APIs always receive the represented sat value.
  */
 internal object BitcoinAmountEntry {
-    fun context(preferredPrimary: String, btcPrice: Double): BitcoinAmountEntryContext {
+    fun context(preferredPrimary: String, btcPrice: Double, fiatCurrency: String = DollarCurrency): BitcoinAmountEntryContext {
         val preferred = AmountDisplayPrimary.fromRaw(preferredPrimary)
         val effective = if (
             preferred == AmountDisplayPrimary.Fiat &&
@@ -25,15 +29,15 @@ internal object BitcoinAmountEntry {
         } else {
             AmountDisplayPrimary.Sats
         }
-        return BitcoinAmountEntryContext(effective, btcPrice)
+        return BitcoinAmountEntryContext(effective, btcPrice, fiatCurrency)
     }
 
     fun amountSats(raw: String, context: BitcoinAmountEntryContext): Long =
         when (context.primary) {
             AmountDisplayPrimary.Sats -> UnitAmountEntry.baseUnits(raw, 0)
-            AmountDisplayPrimary.Fiat -> fiatCentsToSats(
-                cents = UnitAmountEntry.baseUnits(raw, FIAT_DECIMALS),
-                btcPrice = context.btcPrice,
+            AmountDisplayPrimary.Fiat -> fiatMinorUnitsToSats(
+                minorUnits = UnitAmountEntry.baseUnits(raw, context.fiatDecimals),
+                context = context,
             )
         }
 
@@ -43,17 +47,13 @@ internal object BitcoinAmountEntry {
             AmountDisplayPrimary.Sats -> amountSats.toString()
             AmountDisplayPrimary.Fiat -> {
                 if (!context.btcPrice.isFinite() || context.btcPrice <= 0.0) return ""
-                val cents = (
-                    amountSats.toDouble() /
-                        SATS_PER_BITCOIN *
-                        context.btcPrice *
-                        CENTS_PER_FIAT
-                    ).roundToLong()
-                if (cents !in 1..UnitAmountEntry.maxBaseUnits(FIAT_DECIMALS)) {
-                    ""
-                } else {
-                    UnitAmountEntry.entryString(cents, FIAT_DECIMALS)
-                }
+                val minorUnits = BigDecimal.valueOf(amountSats, SATS_SCALE)
+                    .multiply(BigDecimal.valueOf(context.btcPrice))
+                    .movePointRight(context.fiatDecimals)
+                    .setScale(0, RoundingMode.HALF_UP)
+                val max = BigDecimal.valueOf(UnitAmountEntry.maxBaseUnits(context.fiatDecimals))
+                if (minorUnits.signum() <= 0 || minorUnits > max) return ""
+                UnitAmountEntry.entryString(minorUnits.longValueExact(), context.fiatDecimals)
             }
         }
     }
@@ -63,21 +63,21 @@ internal object BitcoinAmountEntry {
         from: BitcoinAmountEntryContext,
         to: BitcoinAmountEntryContext,
     ): String {
-        if (raw.isEmpty() || from.primary == to.primary) return raw
+        if (raw.isEmpty()) return raw
+        if (from.primary == to.primary &&
+            (from.primary == AmountDisplayPrimary.Sats || from.fiatCurrency == to.fiatCurrency)
+        ) return raw
         return rawForSats(amountSats(raw, from), to)
     }
 
-    private fun fiatCentsToSats(cents: Long, btcPrice: Double): Long {
-        if (cents <= 0L || !btcPrice.isFinite() || btcPrice <= 0.0) return 0L
-        val sats = cents.toDouble() /
-            CENTS_PER_FIAT /
-            btcPrice *
-            SATS_PER_BITCOIN
-        if (!sats.isFinite() || sats <= 0.0 || sats > Long.MAX_VALUE.toDouble()) return 0L
-        return sats.roundToLong()
+    private fun fiatMinorUnitsToSats(minorUnits: Long, context: BitcoinAmountEntryContext): Long {
+        if (minorUnits <= 0L || !context.btcPrice.isFinite() || context.btcPrice <= 0.0) return 0L
+        val sats = BigDecimal.valueOf(minorUnits, context.fiatDecimals)
+            .movePointRight(SATS_SCALE)
+            .divide(BigDecimal.valueOf(context.btcPrice), 0, RoundingMode.HALF_UP)
+        if (sats > BigDecimal.valueOf(Long.MAX_VALUE)) return 0L
+        return sats.longValueExact()
     }
 
-    private const val FIAT_DECIMALS = 2
-    private const val CENTS_PER_FIAT = 100.0
-    private const val SATS_PER_BITCOIN = 100_000_000.0
+    private const val SATS_SCALE = 8
 }

@@ -1,5 +1,7 @@
 package com.cashu.me.ui.shell
 
+import com.cashu.me.ui.components.WalletAmountDisplay
+import com.cashu.me.ui.components.LocalWalletAmountDisplay
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.animation.AnimatedContent
@@ -74,7 +76,6 @@ import com.cashu.me.Core.TokenParser
 import com.cashu.me.Core.WalletHaptic
 import com.cashu.me.Core.rememberWalletHaptics
 import com.cashu.me.Views.Components.ScannerView
-import com.cashu.me.Views.Components.ScannerDefaultPrompt
 import com.cashu.me.Views.Send.ContactlessPayView
 import com.cashu.me.ui.home.HomeArrivalCoordinator
 import com.cashu.me.ui.home.HomePresence
@@ -100,7 +101,6 @@ import com.cashu.me.ui.navigation.shellBackAction
 import com.cashu.me.ui.receive.ReceiveEcashDetailScreen
 import com.cashu.me.ui.receive.ReceiveEcashScreen
 import com.cashu.me.ui.receive.ReceiveLightningScreen
-import com.cashu.me.ui.send.LockEcashCopy
 import com.cashu.me.ui.send.SendEcashDraft
 import com.cashu.me.ui.send.SendEcashScreen
 import com.cashu.me.ui.send.UnifiedSendScreen
@@ -140,7 +140,18 @@ fun CashuApp(containerFlow: StateFlow<AppContainer?>) {
                 if (container == null) {
                     LoadingScreen()
                 } else {
-                    CashuAppContent(container = checkNotNull(container))
+                    val app = checkNotNull(container)
+                    val settings by app.settingsManager.state.collectAsState()
+                    val price by app.priceService.state.collectAsState()
+                    val currency = settings.bitcoinPriceCurrency.takeIf { settings.showFiatBalance }
+                    CompositionLocalProvider(
+                        LocalWalletAmountDisplay provides WalletAmountDisplay(
+                            currencyCode = currency,
+                            btcPrice = currency?.let { price.displayPrice(it) },
+                        ),
+                    ) {
+                        CashuAppContent(container = app)
+                    }
                 }
                 val lockState = container?.appLockManager?.state?.collectAsState()?.value
                 if (lockState?.isLocked != true && lockState?.isObscured != true) {
@@ -591,7 +602,9 @@ private fun AuthenticatedShell(container: AppContainer) {
                 onClose = closeScanner,
                 useDeterministicPermission =
                     container.runtimePolicy.useDeterministicCameraPermission,
-                promptText = if (scanningP2pkKey) LockEcashCopy.ScanPrompt else ScannerDefaultPrompt,
+                promptText = stringResource(
+                    if (scanningP2pkKey) R.string.ui_scan_public_key else R.string.ui_scanner_default_prompt,
+                ),
                 quickActions = if (scanningP2pkKey) p2pkQuickActions else emptyList(),
                 sessionId = scannerSessionId,
                 onScanned = { payload ->

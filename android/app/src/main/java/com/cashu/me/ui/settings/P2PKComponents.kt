@@ -1,5 +1,8 @@
 package com.cashu.me.ui.settings
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import com.cashu.me.ui.components.walletUiLabel
 import android.content.ClipData
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
@@ -204,7 +207,7 @@ fun KeyCard(
                     maxLines = 1,
                     overflow = TextOverflow.MiddleEllipsis,
                 )
-                val statusText = status.text
+                val statusText = status.text?.let(::walletUiLabel)
                 if (statusText != null) {
                       Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -257,7 +260,7 @@ fun KeyCard(
                                 }
                                 .clickable(enabled = copyEnabled) {
                                 clipboard.setText(AnnotatedString(P2PKKeyDisplay.canonical(pubkey)))
-                                confirmationToastController?.show("Copied key")
+                                confirmationToastController?.show(bahaString(R.string.ui_copied_key))
                             }
                         } else {
                             Modifier
@@ -271,13 +274,13 @@ fun KeyCard(
                                         clipboard.setText(
                                             AnnotatedString(P2PKKeyDisplay.canonical(pubkey)),
                                         )
-                                        confirmationToastController?.show("Copied key")
+                                        confirmationToastController?.show(bahaString(R.string.ui_copied_key))
                                     },
                                     onLongClick = {
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                         menuOpen = true
                                     },
-                                    onLongClickLabel = "Show copy options",
+                                    onLongClickLabel = bahaString(R.string.ui_show_copy_options),
                                 )
                         },
                     ),
@@ -293,7 +296,7 @@ fun KeyCard(
                 )
                 Icon(
                     imageVector = Icons.Outlined.ContentCopy,
-                    contentDescription = if (copyEnabled) "Copy this key" else "Key unavailable",
+                    contentDescription = if (copyEnabled) bahaString(R.string.ui_copy_this_key) else bahaString(R.string.ui_key_unavailable),
                     tint = if (copyEnabled) {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     } else {
@@ -316,7 +319,7 @@ fun KeyCard(
                         onClick = {
                             menuOpen = false
                             clipboard.setText(AnnotatedString(option.value))
-                            confirmationToastController?.show("Copied key")
+                            confirmationToastController?.show(bahaString(R.string.ui_copied_key))
                         },
                     )
                 }
@@ -372,14 +375,14 @@ fun QrDetailSheet(title: String, content: String, onDismiss: () -> Unit) {
             ) {
                 // Canonical sheet chrome, like the sibling reveal sheet —
                 // not a bare titleMedium line.
-                SheetHeader(title = title)
+                SheetHeader(title = walletUiLabel(title))
                 Spacer(Modifier.height(CashuTheme.spacing.snug))
                 QrCard(
                     content = content,
                     size = 248.dp,
                     staticOnly = true,
                     shareSubject = title,
-                    confirmationMessage = "Copied ${title.lowercase()}",
+                    confirmationMessage = bahaString(R.string.ui_copied_item, walletUiLabel(title).lowercase()),
                 )
                 Spacer(Modifier.height(CashuTheme.spacing.comfortable))
                 Text(
@@ -395,19 +398,19 @@ fun QrDetailSheet(title: String, content: String, onDismiss: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.default),
                 ) {
                     SecondaryButton(
-                        text = "Copy",
+                        text = bahaString(R.string.ui_copy),
                         onClick = {
                             clipboardScope.launch {
                                 clipboard.setClipEntry(
                                     ClipEntry(ClipData.newPlainText(title, content)),
                                 )
-                                confirmationToastController?.show("Copied ${title.lowercase()}")
+                                confirmationToastController?.show(bahaString(R.string.ui_copied_item, walletUiLabel(title).lowercase()))
                             }
                         },
                         modifier = Modifier.weight(1f),
                     )
                     PrimaryButton(
-                        text = "Share",
+                        text = bahaString(R.string.ui_share),
                         onClick = { context.shareText(content, title) },
                         // Inverted ink, matching the confirm sheets' action button
                         // and iOS's white Share pill (PrimaryButton is gray by default).
@@ -435,7 +438,7 @@ fun PrivateKeyRevealSheet(
     loadNsec: () -> String?,
     appLockManager: AppLockManager,
     onDismiss: () -> Unit,
-    warning: String = "Anyone with this key can claim ecash locked to it. Never share it.",
+    warning: String = bahaString(R.string.ui_private_key_claim_warning),
 ) {
     val clipboard = LocalClipboardManager.current
     val confirmationToastController = LocalConfirmationToastController.current
@@ -454,7 +457,7 @@ fun PrivateKeyRevealSheet(
                     authenticate("Copy this private key") {
                         loadNsec()?.let { nsec ->
                             clipboard.setText(AnnotatedString(nsec))
-                            confirmationToastController?.show("Copied private key")
+                            confirmationToastController?.show(bahaString(R.string.ui_copied_private_key))
                         }
                     }
                 },
@@ -491,7 +494,7 @@ internal fun PrivateKeyRevealContent(
     ) {
         // Names which key is on screen — the app holds a Nostr key, a primary
         // P2PK key, and any number of device keys.
-        SheetHeader(title = title)
+        SheetHeader(title = walletUiLabel(title))
 
         Text(
             text = warning,
@@ -520,13 +523,13 @@ internal fun PrivateKeyRevealContent(
         // Copy is a quieter follow-up and drops to the secondary style.
         if (revealedNsec != null) {
             SecondaryButton(
-                text = "Copy Private Key",
+                text = bahaString(R.string.ui_copy_private_key),
                 onClick = onCopy,
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
             PrimaryButton(
-                text = "Reveal Private Key",
+                text = bahaString(R.string.ui_reveal_private_key),
                 onClick = onReveal,
                 colors = ButtonDefaults.buttonColors(),
                 modifier = Modifier.fillMaxWidth(),
@@ -551,7 +554,7 @@ fun LockedEcashExplainerSheet(onDismiss: () -> Unit) {
                 .navigationBarsPadding(),
         ) {
             Text(
-                text = "Locked ecash",
+                text = bahaString(R.string.ui_locked_ecash_2),
                 // iOS's `.title.weight(.heavy)` with tightened tracking — the
                 // bare headlineMedium renders regular-weight and reads off-brand
                 // next to every other bold surface title.
@@ -563,23 +566,23 @@ fun LockedEcashExplainerSheet(onDismiss: () -> Unit) {
             Spacer(Modifier.height(CashuTheme.spacing.loose))
             ExplainerPoint(
                 icon = LockOpenClear,
-                text = "Ecash is bearer cash. Whoever holds a token can spend it — like a banknote.",
+                text = bahaString(R.string.ui_ecash_is_bearer_cash_whoever_holds_a_token_can_spend_it_like_a_ba),
             )
             ExplainerPoint(
                 icon = Icons.Outlined.Lock,
-                text = "Locking ties a token to a key. Even if it's intercepted in transit, only the key's holder can claim it.",
+                text = bahaString(R.string.ui_locking_ties_a_token_to_a_key_even_if_it_s_intercepted_in_transit),
             )
             ExplainerPoint(
                 icon = Icons.Filled.Key,
-                text = "Your key comes from your seed phrase, so it's backed up automatically. Share your key or QR, and anyone can send you locked ecash.",
+                text = bahaString(R.string.ui_your_key_comes_from_your_seed_phrase_so_it_s_backed_up_automatica),
             )
             ExplainerPoint(
                 icon = Icons.AutoMirrored.Outlined.Send,
-                text = "When you send, you can lock ecash to someone else's key so only they can claim it.",
+                text = bahaString(R.string.ui_when_you_send_you_can_lock_ecash_to_someone_else_s_key_so_only_th),
             )
             Spacer(Modifier.height(CashuTheme.spacing.section))
             // Dismissal-only CTA — secondary on both platforms.
-            SecondaryButton(text = "Got it", onClick = onDismiss)
+            SecondaryButton(text = bahaString(R.string.ui_got_it), onClick = onDismiss)
             Spacer(Modifier.height(CashuTheme.spacing.comfortable))
         }
     }

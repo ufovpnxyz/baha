@@ -1,5 +1,8 @@
 package com.cashu.me.ui.settings
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -42,21 +45,21 @@ fun ContactlessSettingsScreen(appLockManager: AppLockManager, onClose: () -> Uni
         }.onFailure { error = it.message }
     }
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Contactless") }, navigationIcon = {
+        TopAppBar(title = { Text(stringResource(R.string.ui_contactless)) }, navigationIcon = {
             IconButton(onClick = onClose) {
-                ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = bahaString(R.string.ui_back))
             }
         })
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             OutlinedTextField(value = perTap, onValueChange = { perTap = it; saved = false },
-                label = { Text("Per-tap limit (sats)") }, singleLine = true, enabled = !saving,
+                label = { Text(stringResource(R.string.ui_per_tap_limit_sats)) }, singleLine = true, enabled = !saving,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = daily, onValueChange = { daily = it; saved = false },
-                label = { Text("Daily limit (sats)") }, singleLine = true, enabled = !saving,
+                label = { Text(stringResource(R.string.ui_daily_limit_sats)) }, singleLine = true, enabled = !saving,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
-            Text("Payments above the per-tap limit require device authentication. Set it to 0 to authenticate every tap. The daily limit stops further contactless payments.")
+            Text(stringResource(R.string.ui_payments_above_the_per_tap_limit_require_device_authentication_se))
             Button(enabled = ready && !saving && limits?.isValid == true, onClick = {
                 val selected = limits ?: return@Button
                 saving = true
@@ -71,9 +74,9 @@ fun ContactlessSettingsScreen(appLockManager: AppLockManager, onClose: () -> Uni
                     catch (failure: Exception) { error = failure.message }
                     finally { saving = false }
                 }
-            }) { Text(if (saved) "Saved" else "Save limits") }
+            }) { Text(if (saved) bahaString(R.string.ui_saved) else bahaString(R.string.ui_save_limits)) }
             error?.let { InlineNotice(text = it, severity = NoticeSeverity.Error) }
-            Text("Limits include fees. Interrupted payments also count toward the daily limit. The daily limit applies across wallets on this device and resets at midnight UTC.",
+            Text(stringResource(R.string.ui_limits_include_fees_interrupted_payments_also_count_toward_the_da),
                 style = MaterialTheme.typography.bodySmall)
         }
     }

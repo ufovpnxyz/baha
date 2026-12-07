@@ -1,5 +1,11 @@
 package com.cashu.me.ui.mints
 
+import com.cashu.me.Core.AmountFormatter
+import com.cashu.me.ui.components.AmountText
+
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -138,7 +144,7 @@ fun MintsScreen(
             .consumeWindowInsets(contentPadding)
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TabTopBar(title = "Mints", scrollBehavior = scrollBehavior)
+            TabTopBar(title = bahaString(R.string.ui_mints), scrollBehavior = scrollBehavior)
         },
     ) { padding ->
         LazyColumn(
@@ -199,7 +205,7 @@ fun MintsScreen(
                                 modifier = Modifier.size(CashuTheme.spacing.loose),
                             )
                         },
-                        title = "Transfer",
+                        title = bahaString(R.string.ui_transfer),
                         onClick = { onTransfer(null) },
                         modifier = Modifier.testTag(UiTestTags.MintsTransfer),
                     )
@@ -217,12 +223,12 @@ fun MintsScreen(
                             modifier = Modifier.size(CashuTheme.spacing.loose),
                         )
                     },
-                    title = "Add mint",
+                    title = bahaString(R.string.ui_add_mint),
                     onClick = {
                         addMintInitialUrl = ""
                         addMintOpen = true
                     },
-                    modifier = Modifier.semantics { contentDescription = "Add mint" },
+                    modifier = Modifier.semantics { contentDescription = bahaString(R.string.ui_add_mint) },
                 )
             }
 
@@ -238,7 +244,7 @@ fun MintsScreen(
                             modifier = Modifier.size(CashuTheme.spacing.loose),
                         )
                     },
-                    title = "Discover mints",
+                    title = bahaString(R.string.ui_discover_mints),
                     onClick = { discoveryOpen = true },
                 )
             }
@@ -263,7 +269,7 @@ fun MintsScreen(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Discover mints",
+                    text = bahaString(R.string.ui_discover_mints),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(
@@ -282,12 +288,12 @@ fun MintsScreen(
 
     pendingRemoval?.let { mint ->
         ActionConfirmationSheet(
-            title = "Remove mint?",
+            title = bahaString(R.string.ui_remove_mint_2),
             message = mintRemovalConfirmationMessage(
                 mintName = mint.name,
                 hasUnfinishedTransfer = remember(mint.url) { walletManager.hasUnfinishedMintTransfer(mint.url) },
             ),
-            actionLabel = "Remove",
+            actionLabel = bahaString(R.string.ui_remove),
             destructive = true,
             onConfirm = {
                 val target = mint
@@ -351,14 +357,14 @@ private fun SwipeableMintRow(
                     // system green in both schemes; white is only 2.2:1.
                     fg = Color.Black
                     icon = Icons.Outlined.Check
-                    label = "Set as Default"
+                    label = bahaString(R.string.ui_set_as_default)
                     align = Alignment.CenterStart
                 }
                 SwipeToDismissBoxValue.EndToStart -> {
                     bg = MaterialTheme.colorScheme.error
                     fg = MaterialTheme.colorScheme.onError
                     icon = Icons.Outlined.Delete
-                    label = "Remove"
+                    label = bahaString(R.string.ui_remove)
                     align = Alignment.CenterEnd
                 }
                 SwipeToDismissBoxValue.Settled -> {
@@ -422,7 +428,7 @@ private fun MintRow(
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = { menuOpen = true },
-                onLongClickLabel = "Show mint actions",
+                onLongClickLabel = bahaString(R.string.ui_show_mint_actions),
             ),
     ) {
         Row(
@@ -446,7 +452,7 @@ private fun MintRow(
                             .size(CashuTheme.spacing.default)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surface)
-                            .semantics { contentDescription = "Default mint" },
+                            .semantics { contentDescription = bahaString(R.string.ui_default_mint) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
@@ -475,10 +481,9 @@ private fun MintRow(
                     overflow = TextOverflow.MiddleEllipsis,
                 )
             }
-            // Quiet trailing balance (iOS: "N sat" subheadline secondary).
             // Payment-method chips live in Mint Detail, not on list rows.
-            Text(
-                text = "${mint.balance} sat",
+            AmountText(
+                text = AmountFormatter().formatWalletSats(mint.balance, useBitcoinSymbol = true),
                 style = MaterialTheme.typography.bodyMedium.withMonoDigits(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -497,7 +502,7 @@ private fun MintRow(
             // Transfer leads, matching the iOS context menu.
             if (onTransferLongPress != null) {
                 DropdownMenuItem(
-                    text = { Text("Transfer") },
+                    text = { Text(stringResource(R.string.ui_transfer)) },
                     onClick = {
                         menuOpen = false
                         onTransferLongPress()
@@ -505,7 +510,7 @@ private fun MintRow(
                 )
             }
             DropdownMenuItem(
-                text = { Text("Set as Default") },
+                text = { Text(stringResource(R.string.ui_set_as_default)) },
                 onClick = {
                     menuOpen = false
                     onSetActiveLongPress()
@@ -514,7 +519,7 @@ private fun MintRow(
             )
             DropdownMenuItem(
                 text = {
-                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.ui_remove), color = MaterialTheme.colorScheme.error)
                 },
                 onClick = {
                     menuOpen = false

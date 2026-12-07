@@ -1,5 +1,7 @@
 package com.cashu.me.ui.onboarding
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
@@ -412,7 +414,7 @@ fun OnboardingBackButton(
     IconButton(onClick = onBack, modifier = modifier, colors = barButtonColors()) {
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = "Back",
+            contentDescription = bahaString(R.string.ui_back),
         )
     }
 }

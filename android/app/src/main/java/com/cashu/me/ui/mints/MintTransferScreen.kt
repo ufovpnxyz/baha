@@ -1,5 +1,8 @@
 package com.cashu.me.ui.mints
 
+import com.cashu.me.ui.components.LocalWalletAmountDisplay
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
@@ -61,6 +64,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.cashu.me.Core.AmountFormatter
+import com.cashu.me.Core.fiatDecimals
 import com.cashu.me.Core.MintTransferEligibility
 import com.cashu.me.Core.MintTransferEntry
 import com.cashu.me.Core.MintTransferRoute
@@ -243,14 +247,16 @@ fun MintTransferScreen(
         }
     }
 
-    val entryFiatPrice = priceState.btcPrice.takeIf { settings.showFiatBalance && it > 0 }
+    val entryFiatPrice = priceState.entryPrice(settings.bitcoinPriceCurrency)
     val entryContext = UnifiedSendAmountEntry.context(
         preferredPrimary = settings.amountDisplayPrimary,
         btcPrice = entryFiatPrice ?: 0.0,
+        fiatCurrency = settings.bitcoinPriceCurrency,
     )
     var previousEntryContext by remember { mutableStateOf(entryContext) }
-    LaunchedEffect(entryContext.primary, entryContext.btcPrice) {
-        if (previousEntryContext.primary != entryContext.primary) {
+    LaunchedEffect(entryContext) {
+        if (previousEntryContext.primary != entryContext.primary ||
+            previousEntryContext.fiatCurrency != entryContext.fiatCurrency) {
             amount = UnifiedSendAmountEntry.convert(amount, previousEntryContext, entryContext)
         }
         previousEntryContext = entryContext
@@ -388,7 +394,7 @@ fun MintTransferScreen(
     fun failure(error: Throwable): ReviewFailure {
         if (error is MintTransferException.InsufficientBalance) {
             return ReviewFailure(
-                message = "Not enough balance.",
+                message = bahaString(R.string.ui_not_enough_balance),
                 detail = "This mint holds ${sats(error.available)}; " +
                     "the transfer reserves up to ${sats(error.required)}.",
                 isShortfall = true,
@@ -582,7 +588,7 @@ fun MintTransferScreen(
                 // screen is still fading out, and the rows must fade with it.
                 val shownPlan = remember { plan }
                 Column(modifier = Modifier.fillMaxSize()) {
-                    FlowSheetTitle(title = "Transfer")
+                    FlowSheetTitle(title = bahaString(R.string.ui_transfer))
                     StatusFace(
                         status = shownStatus,
                         stage = stage,
@@ -601,10 +607,10 @@ fun MintTransferScreen(
                     // in and out, whereas swapping it for FlowSheetTitle popped
                     // the chevron in one frame on Continue and on Back.
                     SheetHeader(
-                        title = "Transfer",
+                        title = bahaString(R.string.ui_transfer),
                         navigationIcon = Icons.AutoMirrored.Outlined.ArrowBack
                             .takeIf { step == TransferStep.Review },
-                        navigationContentDescription = "Back",
+                        navigationContentDescription = bahaString(R.string.ui_back),
                         onNavigationClick = ::backToEntry,
                     )
                     TwoFaceScreen(
@@ -616,16 +622,16 @@ fun MintTransferScreen(
                         when (current) {
                             TransferStep.Entry -> when {
                                 mints.size < 2 -> EmptyState(
-                                    title = "Add another mint",
-                                    supporting = "A transfer moves ecash between two of your mints.",
+                                    title = bahaString(R.string.ui_add_another_mint),
+                                    supporting = bahaString(R.string.ui_move_between_mints),
                                     icon = Icons.Outlined.SwapHoriz,
                                     // Sheet scale, as Send's "Nothing to send
                                     // yet": FullScreen is for tabs.
                                     size = EmptyStateSize.Section,
                                 )
                                 mints.all { it.balance == 0L } -> EmptyState(
-                                    title = "Nothing to transfer yet",
-                                    supporting = "Receive some ecash before you can move it between mints.",
+                                    title = bahaString(R.string.ui_nothing_to_transfer_yet),
+                                    supporting = bahaString(R.string.ui_receive_some_ecash_before_you_can_move_it_between_mints),
                                     icon = Icons.Outlined.SwapHoriz,
                                     size = EmptyStateSize.Section,
                                 )
@@ -693,9 +699,9 @@ fun MintTransferScreen(
                                     mintName = ::mintName,
                                     formatter = formatter,
                                     useBitcoinSymbol = settings.useBitcoinSymbol,
-                                    preferredPrimary = settings.amountDisplayPrimary,
+                                    preferredPrimary = settings.selectedBalancePrimary,
                                     showFiat = settings.showFiatBalance,
-                                    btcPrice = priceState.btcPrice,
+                                    btcPrice = priceState.displayPrice(settings.bitcoinPriceCurrency),
                                     currencyCode = priceState.currencyCode,
                                     onChangeAmount = ::backToEntry,
                                     onRetryQuote = ::retryQuote,
@@ -722,15 +728,15 @@ fun MintTransferScreen(
                 Slot.Source -> sourceMint?.url
                 Slot.Destination -> destinationMint?.url
             },
-            title = if (slot == Slot.Source) "Transfer from" else "Transfer to",
+            title = if (slot == Slot.Source) bahaString(R.string.ui_transfer_from) else bahaString(R.string.ui_transfer_to),
             // Every held mint is listed, so one that can't take this end
             // says why (iOS `MintTransferMintPicker` parity).
             unavailableReason = { mint ->
                 when (slot) {
                     Slot.Source ->
-                        if (MintTransferEligibility.canSend(mint)) null else "Can't send over Lightning"
+                        if (MintTransferEligibility.canSend(mint)) null else bahaString(R.string.ui_can_t_send_over_lightning)
                     Slot.Destination ->
-                        if (MintTransferEligibility.canReceive(mint)) null else "Can't receive over Lightning"
+                        if (MintTransferEligibility.canReceive(mint)) null else bahaString(R.string.ui_can_t_receive_over_lightning)
                 }
             },
             onSelect = { picked ->
@@ -780,12 +786,12 @@ private fun EntryFace(
     // mint's line in the route.
     val note: AmountNote? = when {
         // The source row states what is available, so the note does not repeat it.
-        overBalance -> AmountNote("Insufficient balance", NoticeSeverity.Caution)
+        overBalance -> AmountNote(bahaString(R.string.ui_insufficient_balance), NoticeSeverity.Caution)
         notice != null -> notice
         // The fee is paid from the source on top of the amount, so the whole
         // balance cannot arrive. Said here, not after a quote has been asked
         // for, with the one control that fixes it.
-        isWholeBalance -> AmountNote("Not enough left for the fee. Use Max.", NoticeSeverity.Caution)
+        isWholeBalance -> AmountNote(bahaString(R.string.ui_not_enough_left_for_the_fee_use_max), NoticeSeverity.Caution)
         else -> null
     }
     // Dims over the balance with a fade, as Send Ecash's amount does.
@@ -810,7 +816,7 @@ private fun EntryFace(
             modifier = displayModifier,
             entryRaw = amount,
             entryScale = scale,
-            primaryAccessibilityPrefix = "Transfer amount",
+            primaryAccessibilityPrefix = bahaString(R.string.ui_transfer_amount),
             color = amountColor,
             note = note,
             holdsNoteLine = true,
@@ -933,9 +939,9 @@ private fun EntryFace(
             NumberPadFooter(
                 amount = amount,
                 onAmountChange = onAmountChange,
-                buttonText = "Continue",
+                buttonText = bahaString(R.string.ui_continue),
                 onButtonClick = onContinue,
-                decimals = if (entryPrimary == com.cashu.me.Core.AmountDisplayPrimary.Fiat) 2 else 0,
+                decimals = if (entryPrimary == com.cashu.me.Core.AmountDisplayPrimary.Fiat) fiatDecimals(fiatCurrencyCode) else 0,
                 buttonEnabled = entryState == MintTransferEntry.Ready && !isFindingMax,
                 modifier = if (scrolls) Modifier else footerModifier,
                 buttonModifier = Modifier.testTag(UiTestTags.MintTransferContinue),
@@ -952,7 +958,7 @@ private fun ReviewFace(
     useBitcoinSymbol: Boolean,
     preferredPrimary: String,
     showFiat: Boolean,
-    btcPrice: Double,
+    btcPrice: Double?,
     currencyCode: String,
     onChangeAmount: () -> Unit,
     onRetryQuote: () -> Unit,
@@ -1041,19 +1047,19 @@ private fun ReviewFace(
                                     .fillMaxWidth()
                                     .padding(top = CashuTheme.spacing.snug),
                             ) {
-                                TransferDetailRow(label = "From", value = mintName(shownPlan.sourceMintUrl))
-                                TransferDetailRow(label = "To", value = mintName(shownPlan.destinationMintUrl))
+                                TransferDetailRow(label = bahaString(R.string.ui_from), value = mintName(shownPlan.sourceMintUrl))
+                                TransferDetailRow(label = bahaString(R.string.ui_to), value = mintName(shownPlan.destinationMintUrl))
                                 // Pending while the quote is asked for again;
                                 // the new values fade in where these were.
                                 TransferDetailRow(
-                                    label = "Network fee",
-                                    value = formatter.formatWalletSats(shownPlan.feeUpperBound, useBitcoinSymbol),
+                                    label = bahaString(R.string.ui_network_fee),
+                                    value = LocalWalletAmountDisplay.current.fee(formatter, shownPlan.feeUpperBound),
                                     valueMonospaced = true,
                                     loading = shown.pending,
                                 )
                                 TransferDetailRow(
-                                    label = "Total",
-                                    value = formatter.formatWalletSats(shownPlan.total, useBitcoinSymbol),
+                                    label = bahaString(R.string.ui_total),
+                                    value = LocalWalletAmountDisplay.current.amount(formatter, shownPlan.total, "sat", useBitcoinSymbol).primary,
                                     valueMonospaced = true,
                                     loading = shown.pending,
                                 )
@@ -1071,7 +1077,7 @@ private fun ReviewFace(
                 exit = fadeOut(spring(stiffness = Spring.StiffnessMedium)),
             ) {
                 InlineNotice(
-                    text = "The fee was updated. Check it and transfer again.",
+                    text = bahaString(R.string.ui_the_fee_was_updated_check_it_and_transfer_again),
                     severity = NoticeSeverity.Info,
                     centered = true,
                     modifier = Modifier.padding(bottom = CashuTheme.spacing.snug),
@@ -1098,15 +1104,15 @@ private fun ReviewFace(
                 val shownFailure = shown.failure
                 when {
                     shownFailure != null && shownFailure.isShortfall -> SecondaryButton(
-                        text = "Change Amount",
+                        text = bahaString(R.string.ui_change_amount),
                         onClick = onChangeAmount,
                     )
-                    shownFailure != null -> SecondaryButton(text = "Retry Quote", onClick = onRetryQuote)
+                    shownFailure != null -> SecondaryButton(text = bahaString(R.string.ui_retry_quote), onClick = onRetryQuote)
                     // Names the amount that arrives. Tonal, like Continue: moving
                     // between your own mints is no payment (iOS parity). Held
                     // off, as it was, while a lapsed quote is replaced.
                     shownPlan != null -> SecondaryButton(
-                        text = "Transfer ${formatter.formatWalletSats(shownPlan.amount, useBitcoinSymbol)}",
+                        text = bahaString(R.string.ui_mint_transfer_value, formatter.formatWalletSats(shownPlan.amount, useBitcoinSymbol)),
                         onClick = onTransfer,
                         enabled = !shown.pending,
                         modifier = Modifier.testTag(UiTestTags.MintTransferSubmit),
@@ -1158,11 +1164,11 @@ private fun StatusFace(
         }
         is TransferStatus.Failed -> status.text
     }
-    val successAmount = if (outcome is MintTransferOutcome.Completed) {
-        formatter.formatWalletSats(outcome.amount, useBitcoinSymbol)
-    } else {
-        null
+    val display = LocalWalletAmountDisplay.current
+    val shownAmount = (outcome as? MintTransferOutcome.Completed)?.let {
+        display.amount(formatter, it.amount, "sat", useBitcoinSymbol)
     }
+    val successAmount = shownAmount?.primary
     PaymentStatusScreen(
         phase = when (status) {
             TransferStatus.Transferring -> PaymentStatusPhase.Processing
@@ -1170,9 +1176,9 @@ private fun StatusFace(
             is TransferStatus.Failed -> PaymentStatusPhase.Failure
         },
         title = when (status) {
-            TransferStatus.Transferring -> "Transferring…"
-            is TransferStatus.Done -> if (settling != null) "Transfer processing" else "Transfer complete"
-            is TransferStatus.Failed -> "Transfer failed"
+            TransferStatus.Transferring -> bahaString(R.string.ui_transferring)
+            is TransferStatus.Done -> if (settling != null) bahaString(R.string.ui_transfer_processing) else bahaString(R.string.ui_transfer_complete)
+            is TransferStatus.Failed -> bahaString(R.string.ui_transfer_failed)
         },
         detail = detail,
         // The stage line is inside the title band's polite live region, so a
@@ -1180,8 +1186,9 @@ private fun StatusFace(
         fadesProcessingDetail = true,
         settlementPending = settling != null,
         successAmount = successAmount,
+        successSecondaryAmount = shownAmount?.secondary,
         // A terminal outcome can't be retried; anything else re-quotes.
-        doneLabel = if (status is TransferStatus.Failed && !status.isTerminal) "Try again" else "Done",
+        doneLabel = if (status is TransferStatus.Failed && !status.isTerminal) bahaString(R.string.ui_try_again) else bahaString(R.string.ui_done),
         onDone = when (status) {
             TransferStatus.Transferring -> null
             is TransferStatus.Done -> onDone
@@ -1192,7 +1199,7 @@ private fun StatusFace(
         caution = status is TransferStatus.Failed && status.isCaution,
         // Only once the ecash has arrived: a settling transfer hasn't funded
         // the mint the invoice needs yet.
-        successActionLabel = "Pay invoice".takeIf { onPayInvoice != null },
+        successActionLabel = bahaString(R.string.ui_pay_invoice).takeIf { onPayInvoice != null },
         onSuccessAction = onPayInvoice.takeIf { outcome is MintTransferOutcome.Completed },
         showRowsDuringProcessing = true,
         rows = plan?.let { shown ->
@@ -1201,18 +1208,18 @@ private fun StatusFace(
                 // the title moves at commit. At success the amount is the
                 // hero, the fee becomes the fee paid and the total the review
                 // reserved leaves, the rows above holding still (iOS parity).
-                TransferDetailRow(label = "From", value = mintName(shown.sourceMintUrl))
-                TransferDetailRow(label = "To", value = mintName(shown.destinationMintUrl))
+                TransferDetailRow(label = bahaString(R.string.ui_from), value = mintName(shown.sourceMintUrl))
+                TransferDetailRow(label = bahaString(R.string.ui_to), value = mintName(shown.destinationMintUrl))
                 val feeText = if (outcome is MintTransferOutcome.Completed) {
                     // A receipt records what happened; a zero fee is omitted.
                     val fee = outcome.feePaid
                     when {
                         fee == null -> "Unavailable"
                         fee == 0L -> null
-                        else -> formatter.formatWalletSats(fee, useBitcoinSymbol)
+                        else -> LocalWalletAmountDisplay.current.fee(formatter, fee)
                     }
                 } else {
-                    formatter.formatWalletSats(shown.feeUpperBound, useBitcoinSymbol)
+                    LocalWalletAmountDisplay.current.fee(formatter, shown.feeUpperBound)
                 }
                 // The reserve gives way to the fee paid with a fade, not a cut.
                 AnimatedContent(
@@ -1222,7 +1229,7 @@ private fun StatusFace(
                     label = "mint-transfer-fee",
                 ) { shownFee ->
                     if (shownFee != null) {
-                        TransferDetailRow(label = "Network fee", value = shownFee, valueMonospaced = true)
+                        TransferDetailRow(label = bahaString(R.string.ui_network_fee), value = shownFee, valueMonospaced = true)
                     }
                 }
                 AnimatedVisibility(
@@ -1231,7 +1238,7 @@ private fun StatusFace(
                     exit = fadeOut(tween(150)) + shrinkVertically(),
                 ) {
                     TransferDetailRow(
-                        label = "Total",
+                        label = bahaString(R.string.ui_total),
                         value = formatter.formatWalletSats(shown.total, useBitcoinSymbol),
                         valueMonospaced = true,
                     )
@@ -1257,6 +1264,7 @@ private fun TransferDetailRow(
         value = value,
         valueMonospaced = valueMonospaced,
         loading = loading,
+        monetaryValue = valueMonospaced,
         modifier = Modifier.semantics(mergeDescendants = true) {
             if (loading) stateDescription = "Calculating"
         },

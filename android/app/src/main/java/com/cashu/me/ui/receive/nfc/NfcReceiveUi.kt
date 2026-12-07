@@ -1,5 +1,8 @@
 package com.cashu.me.ui.receive.nfc
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import com.cashu.me.ui.components.walletUiLabel
 import com.cashu.me.ui.components.findActivity
 import android.app.Activity
 import android.content.ComponentName
@@ -187,10 +190,10 @@ internal fun NfcReceiveIndicatorContent(state: NfcReceiveState, modifier: Modifi
                     modifier = Modifier.size(18.dp),
                 )
                 AnimatedContent(
-                    targetState = state.phase to (state.message ?: if (active) {
-                        "Ask the sender to hold their phone near yours."
+                    targetState = state.phase to (state.message?.let(::walletUiLabel) ?: if (active) {
+                        bahaString(R.string.ui_nfc_ask_sender_to_hold_phone_near)
                     } else {
-                        "Open this request with NFC enabled."
+                        bahaString(R.string.ui_nfc_open_request_enabled)
                     }),
                     transitionSpec = {
                         if (reducedMotion) {
@@ -286,22 +289,23 @@ internal fun NfcReceiveOverlayContent(
             else -> PaymentStatusPhase.Processing
         },
         title = when (phase) {
-            NfcReceivePhase.Connected, NfcReceivePhase.Receiving -> "Keep phones together"
-            NfcReceivePhase.Success -> "Payment Received!"
-            NfcReceivePhase.Failure -> "Payment failed"
-            NfcReceivePhase.Validating -> "Checking payment"
-            NfcReceivePhase.Redeeming -> "Securing ecash"
-            NfcReceivePhase.Converting -> "Moving to your default mint"
-            else -> "Processing…"
+            NfcReceivePhase.Connected, NfcReceivePhase.Receiving -> bahaString(R.string.ui_keep_phones_together)
+            NfcReceivePhase.Success -> bahaString(R.string.ui_payment_received)
+            NfcReceivePhase.Failure -> bahaString(R.string.ui_payment_failed)
+            NfcReceivePhase.Validating -> bahaString(R.string.ui_checking_payment)
+            NfcReceivePhase.Redeeming -> bahaString(R.string.ui_securing_ecash)
+            NfcReceivePhase.Converting -> bahaString(R.string.ui_moving_to_your_default_mint)
+            else -> bahaString(R.string.ui_processing)
         },
         detail = when {
-            transferInProgress -> "Do not move either phone until the transfer finishes."
-            phase == NfcReceivePhase.Failure -> state.message ?: "The payment could not be received."
+            transferInProgress -> bahaString(R.string.ui_do_not_move_either_phone_until_the_transfer_finishes)
+            phase == NfcReceivePhase.Failure -> state.message?.let(::walletUiLabel)
+                ?: bahaString(R.string.ui_nfc_payment_could_not_be_received)
             phase == NfcReceivePhase.Success -> null
-            else -> "Transfer complete — you can move the phones apart."
+            else -> bahaString(R.string.ui_transfer_complete_you_can_move_the_phones_apart)
         },
         successAmount = successAmountLabel,
-        doneLabel = if (phase == NfcReceivePhase.Failure) "Try again" else "Done",
+        doneLabel = if (phase == NfcReceivePhase.Failure) bahaString(R.string.ui_try_again) else bahaString(R.string.ui_done),
         onDone = when (phase) {
             NfcReceivePhase.Success -> onSuccessDone
             NfcReceivePhase.Failure -> onRetry

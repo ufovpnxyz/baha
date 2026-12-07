@@ -89,12 +89,12 @@ fun TransactionRow(
     // An unfunded deposit address has no amount yet: no trailing element, like
     // an any-amount Cashu Request that is still waiting.
     val showsAmount = !tx.isUnfundedAddress
-    val semanticAmount = (if (hidden) AmountFormatter.HiddenAmountLabel else amountText).takeIf { showsAmount }
+    val semanticAmount = (if (hidden) walletUiLabel(AmountFormatter.HiddenAmountLabel) else amountText).takeIf { showsAmount }
     val semanticParts = listOfNotNull(
-        model.title,
+        walletUiLabel(model.title),
         // A transfer is neither; its title already says what it is.
-        if (isTransfer) null else if (incoming) "Incoming" else "Outgoing",
-        tx.displayStatusText,
+        if (isTransfer) null else walletUiLabel(if (incoming) "Incoming" else "Outgoing"),
+        walletUiLabel(tx.displayStatusText),
         semanticAmount,
         model.secondaryAmount?.takeIf { showsAmount && !hidden },
         model.timestamp,
@@ -119,7 +119,7 @@ fun TransactionRow(
         DirectionIcon(incoming = incoming, isTransfer = isTransfer, isFailed = tx.status == TransactionStatus.Failed)
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = model.title,
+                text = walletUiLabel(model.title),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,

@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Bundle
 import androidx.test.runner.AndroidJUnitRunner
 import com.cashu.me.App.UiTestApplication
+import com.cashu.me.Core.BahaLocale
 import java.util.Locale
 
 /**
@@ -15,6 +16,9 @@ import java.util.Locale
 class CashuUiTestRunner : AndroidJUnitRunner() {
     override fun onCreate(arguments: Bundle?) {
         Locale.setDefault(Locale.US)
+        val language = if (arguments?.getString("bahaLanguage") == "fa") BahaLocale.persian else Locale.US
+        BahaLocale.persist(targetContext, language)
+        BahaLocale.initialize(targetContext)
         super.onCreate(arguments)
     }
 

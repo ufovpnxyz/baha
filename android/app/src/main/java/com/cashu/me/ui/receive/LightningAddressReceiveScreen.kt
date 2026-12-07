@@ -1,5 +1,8 @@
 package com.cashu.me.ui.receive
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import android.content.ClipData
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -178,9 +181,9 @@ internal fun LightningAddressReceiveContent(
     val reducedMotion = rememberReducedMotion()
     Column(Modifier.fillMaxSize().testTag("lightning-address-modal-content")) {
         SheetHeader(
-            title = "Lightning Address",
+            title = bahaString(R.string.ui_lightning_address),
             navigationIcon = Icons.Outlined.Close,
-            navigationContentDescription = "Close",
+            navigationContentDescription = bahaString(R.string.ui_close),
             onNavigationClick = onDismiss,
         )
         AnimatedContent(
@@ -196,7 +199,7 @@ internal fun LightningAddressReceiveContent(
             if (amount != null) {
                 PaymentStatusScreen(
                     phase = PaymentStatusPhase.Success,
-                    title = "Payment Received!",
+                    title = bahaString(R.string.ui_payment_received),
                     onDone = onDismiss,
                     successAmount = amount,
                     modifier = Modifier.testTag("lightning-address-payment-received"),
@@ -214,9 +217,9 @@ internal fun LightningAddressReceiveContent(
                         ) {
                             if (preparing) {
                                 CircularProgressIndicator()
-                                Text("Preparing to receive…", modifier = Modifier.padding(top = 16.dp))
+                                Text(stringResource(R.string.ui_preparing_to_receive), modifier = Modifier.padding(top = 16.dp))
                             } else QrCard(address, size = qrSize, staticOnly = true,
-                                shareSubject = "Lightning Address", confirmationMessage = "Copied lightning address")
+                                shareSubject = "Lightning Address", confirmationMessage = bahaString(R.string.ui_copied_lightning_address))
                             Spacer(Modifier.height(CashuTheme.spacing.comfortable))
                             Text(
                                 text = address,
@@ -235,7 +238,7 @@ internal fun LightningAddressReceiveContent(
                                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                             }
                             if (onRetry != null) {
-                                TextButton(onClick = onRetry, enabled = !retrying) { Text("Try again") }
+                                TextButton(onClick = onRetry, enabled = !retrying) { Text(stringResource(R.string.ui_try_again)) }
                             }
                         }
                     }
@@ -244,13 +247,13 @@ internal fun LightningAddressReceiveContent(
                             .padding(bottom = CashuTheme.spacing.comfortable),
                         horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.default),
                     ) {
-                        SecondaryButton("Copy", onClick = {
+                        SecondaryButton(stringResource(R.string.ui_copy), onClick = {
                             scope.launch {
-                                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Lightning Address", address)))
-                                toast?.show("Copied lightning address")
+                                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(bahaString(R.string.ui_lightning_address), address)))
+                                toast?.show(bahaString(R.string.ui_copied_lightning_address))
                             }
                         }, modifier = Modifier.weight(1f))
-                        PrimaryButton("Share", onClick = { context.shareText(address, "Lightning Address") },
+                        PrimaryButton(stringResource(R.string.ui_share), onClick = { context.shareText(address, bahaString(R.string.ui_lightning_address)) },
                             colors = ButtonDefaults.buttonColors(), modifier = Modifier.weight(1f))
                     }
                 }

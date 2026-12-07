@@ -24,7 +24,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.cashu.me"
+        applicationId = "ir.baha.wallet"
         minSdk = 26
         targetSdk = 36
         versionCode = 10
@@ -42,6 +42,10 @@ android {
             "https://aff293071a9e53305e76990761d4b38f@o4511625394061312.ingest.de.sentry.io/4511625402712144"
         )
         buildConfigField("String", "SENTRY_DSN", "\"$sentryDsn\"")
+    }
+
+    androidResources {
+        localeFilters.addAll(listOf("fa", "en"))
     }
 
     buildTypes {

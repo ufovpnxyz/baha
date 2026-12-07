@@ -1,5 +1,7 @@
 package com.cashu.me.ui.receive
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -167,7 +169,7 @@ fun ReceiveEcashScreen(
                 onSendPayable(trimmed)
             }
             SendDestinationResolution.Unrecognized ->
-                inputHint = "That doesn't look like a Cashu token. Paste an ecash token to receive."
+                inputHint = bahaString(R.string.ui_invalid_cashu_token_hint)
         }
     }
 
@@ -198,13 +200,13 @@ fun ReceiveEcashScreen(
                 .fillMaxWidth()
                 .testTag(UiTestTags.ReceiveSheet),
         ) {
-            FlowSheetTitle(title = "Receive")
+            FlowSheetTitle(title = bahaString(R.string.ui_receive))
             PaymentStatusScreen(
                 phase = PaymentStatusPhase.Failure,
-                title = "Couldn't Create Request",
+                title = bahaString(R.string.ui_couldn_t_create_request),
                 detail = failure,
                 modifier = Modifier.weight(1f),
-                doneLabel = "Try Again",
+                doneLabel = bahaString(R.string.ui_try_again_title),
                 onDone = { requestFailure = null },
             )
         }
@@ -222,7 +224,7 @@ fun ReceiveEcashScreen(
             .fillMaxWidth()
             .testTag(UiTestTags.ReceiveSheet),
     ) {
-        FlowSheetTitle(title = "Receive")
+        FlowSheetTitle(title = bahaString(R.string.ui_receive))
         // Wrap-content — the sheet settles just below Scan · Ecash · Bitcoin
         // (thumb-reachable), matching iOS's content-fit detent and the Send face.
         Column(
@@ -251,7 +253,7 @@ fun ReceiveEcashScreen(
                     )
                     .fillMaxWidth()
                     .padding(vertical = CashuTheme.spacing.default),
-                placeholder = "Paste a Cashu token",
+                placeholder = bahaString(R.string.ui_paste_a_cashu_token),
                 singleLine = false,
                 maxLines = 4,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
@@ -271,10 +273,10 @@ fun ReceiveEcashScreen(
                                 inputHint = null
                                 routed = false
                             }) {
-                                Icon(Icons.Outlined.Cancel, contentDescription = "Clear")
+                                Icon(Icons.Outlined.Cancel, contentDescription = bahaString(R.string.ui_clear))
                             }
                         } else {
-                            GhostButton(context = TextButtonContext.Compact, text = "Paste", onClick = {
+                            GhostButton(context = TextButtonContext.Compact, text = bahaString(R.string.ui_paste), onClick = {
                                 val clip = clipboard.getText()?.text?.trim().orEmpty()
                                 if (clip.isNotEmpty()) {
                                     input = clip
@@ -318,22 +320,22 @@ fun ReceiveEcashScreen(
             Column(verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.default)) {
                 MethodActionRow(
                     icon = Icons.Outlined.QrCodeScanner,
-                    title = "Scan",
-                    subtitle = "Scan an ecash token",
+                    title = bahaString(R.string.ui_scan),
+                    subtitle = bahaString(R.string.ui_scan_an_ecash_token),
                     accessibilityLabel = "Scan. Scan QR code",
                     onClick = onScan,
                 )
                 MethodActionRow(
                     icon = Icons.Outlined.Payments,
-                    title = "Ecash",
-                    subtitle = "Create an ecash request",
+                    title = bahaString(R.string.ui_ecash),
+                    subtitle = bahaString(R.string.ui_create_an_ecash_request),
                     accessibilityLabel = "Ecash. Create a Cashu request",
                     onClick = ::createNewRequest,
                 )
                 MethodActionRow(
                     icon = Icons.Outlined.CurrencyBitcoin,
-                    title = "Bitcoin",
-                    subtitle = "Lightning or on-chain",
+                    title = bahaString(R.string.ui_bitcoin),
+                    subtitle = bahaString(R.string.ui_lightning_or_on_chain),
                     accessibilityLabel = "Bitcoin. Receive over Lightning or on-chain",
                     onClick = onReceiveBitcoin,
                     enabled = walletState.activeMint != null,

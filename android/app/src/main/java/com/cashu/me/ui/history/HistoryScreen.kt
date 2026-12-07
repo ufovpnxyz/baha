@@ -1,5 +1,10 @@
 package com.cashu.me.ui.history
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import com.cashu.me.Core.BahaLocale
+import com.cashu.me.Core.WalletDateFormat
+import com.cashu.me.ui.components.walletUiLabel
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.animation.AnimatedVisibility
@@ -157,7 +162,7 @@ fun HistoryScreen(
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TabTopBar(
-                title = "History",
+                title = bahaString(R.string.ui_history),
                 scrollBehavior = scrollBehavior,
                 actions = {
                     // Toggle search — same as iOS History toolbar Search
@@ -175,7 +180,7 @@ fun HistoryScreen(
                     ) {
                         ToolbarIcon(
                             imageVector = Icons.Outlined.Search,
-                            contentDescription = if (searching) "Hide search" else "Search history",
+                            contentDescription = if (searching) bahaString(R.string.ui_hide_search) else bahaString(R.string.ui_search_history),
                         )
                     }
                     Box {
@@ -183,9 +188,9 @@ fun HistoryScreen(
                             onClick = { filterMenuOpen = true },
                             modifier = Modifier.semantics {
                                 stateDescription = when (filter) {
-                                    HistoryFilter.All -> "All"
-                                    HistoryFilter.Pending -> "Pending only"
-                                    HistoryFilter.Completed -> "Completed only"
+                                    HistoryFilter.All -> bahaString(R.string.ui_history_all)
+                                    HistoryFilter.Pending -> bahaString(R.string.ui_history_pending_only)
+                                    HistoryFilter.Completed -> bahaString(R.string.ui_history_completed_only)
                                 }
                             },
                         ) {
@@ -193,7 +198,7 @@ fun HistoryScreen(
                             IconSwap(
                                 icon = if (filter == HistoryFilter.All)
                                     Icons.Outlined.FilterList else Icons.Filled.FilterList,
-                                contentDescription = "Filter transactions",
+                                contentDescription = bahaString(R.string.ui_filter_transactions),
                                 iconSize = CashuTheme.iconSizes.toolbar,
                             )
                         }
@@ -204,7 +209,14 @@ fun HistoryScreen(
                         ) {
                             HistoryFilter.entries.forEach { entry ->
                                 DropdownMenuItem(
-                                    text = { Text(entry.label) },
+                                    text = {
+                                        val label = when (entry) {
+                                            HistoryFilter.All -> R.string.ui_history_all
+                                            HistoryFilter.Pending -> R.string.ui_pending
+                                            HistoryFilter.Completed -> R.string.ui_completed
+                                        }
+                                        Text(bahaString(label))
+                                    },
                                     modifier = Modifier.semantics { selected = entry == filter },
                                     onClick = {
                                         filter = entry
@@ -262,7 +274,7 @@ fun HistoryScreen(
                             )
                             .testTag(UiTestTags.HistorySearch)
                             .focusRequester(searchFocusRequester),
-                        placeholder = "Search history",
+                        placeholder = bahaString(R.string.ui_search_history),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(
                             onSearch = { keyboardController?.hide() },
@@ -320,7 +332,7 @@ fun HistoryScreen(
                     ) {
                         sections.forEach { section ->
                             item(key = "header-${section.title}") {
-                                SectionHeader(section.title.uppercase())
+                                SectionHeader(walletUiLabel(section.title).uppercase())
                             }
                             items(section.items, key = { it.key }) { item ->
                                 // Spring-animated placement on filter/search changes.
@@ -331,9 +343,9 @@ fun HistoryScreen(
                                         val amountDisplay = formatter.displayMintUnitAmount(
                                             amount = tx.amount,
                                             unit = tx.unit,
-                                            preferredPrimary = settings.homeBalancePrimary,
+                                            preferredPrimary = settings.selectedBalancePrimary,
                                             showFiat = settings.showFiatBalance,
-                                            btcPrice = priceState.btcPrice,
+                                            btcPrice = priceState.displayPrice(settings.bitcoinPriceCurrency),
                                             currencyCode = settings.bitcoinPriceCurrency,
                                             useBitcoinSymbol = settings.useBitcoinSymbol,
                                         )
@@ -356,7 +368,7 @@ fun HistoryScreen(
                                                 null
                                             },
                                             onLongClickLabel = if (tx.isPendingReceiveToken) {
-                                                "Remove unclaimed ecash"
+                                                bahaString(R.string.ui_remove_unclaimed_ecash_2)
                                             } else {
                                                 null
                                             },
@@ -369,9 +381,9 @@ fun HistoryScreen(
                                         val amountDisplay = requestRowDisplay(
                                             request = item.request,
                                             formatter = formatter,
-                                            preferredPrimary = settings.homeBalancePrimary,
+                                            preferredPrimary = settings.selectedBalancePrimary,
                                             showFiat = settings.showFiatBalance,
-                                            btcPrice = priceState.btcPrice,
+                                            btcPrice = priceState.displayPrice(settings.bitcoinPriceCurrency),
                                             currencyCode = settings.bitcoinPriceCurrency,
                                             useBitcoinSymbol = settings.useBitcoinSymbol,
                                         )
@@ -400,9 +412,9 @@ fun HistoryScreen(
 
     requestPendingDelete?.let { req ->
         ActionConfirmationSheet(
-            title = "Remove from history?",
-            message = "Only this request is removed from history. Payments already received stay in your wallet. The QR code and any pending payment routing remain valid, so the request can still receive payments.",
-            actionLabel = "Remove",
+            title = bahaString(R.string.ui_remove_from_history),
+            message = bahaString(R.string.ui_only_this_request_is_removed_from_history_payments_already_receiv),
+            actionLabel = bahaString(R.string.ui_remove),
             destructive = true,
             onConfirm = {
                 cashuRequestStore.delete(req.id)
@@ -414,9 +426,9 @@ fun HistoryScreen(
 
     receiveTokenPendingDelete?.let { transaction ->
         ActionConfirmationSheet(
-            title = "Remove unclaimed ecash?",
-            message = "This ecash has not been claimed. Removing it discards the token. You will need the token again to claim it.",
-            actionLabel = "Remove",
+            title = bahaString(R.string.ui_remove_unclaimed_ecash),
+            message = bahaString(R.string.ui_this_ecash_has_not_been_claimed_removing_it_discards_the_token_yo),
+            actionLabel = bahaString(R.string.ui_remove),
             destructive = true,
             onConfirm = {
                 walletManager.removePendingReceiveToken(transaction.id)
@@ -435,21 +447,21 @@ private fun HistoryEmptyState(
     modifier: Modifier = Modifier,
 ) {
     val (icon, title, supporting) = when {
-        hasQuery -> Triple(Icons.Outlined.Search, "No matches", null)
+        hasQuery -> Triple(Icons.Outlined.Search, bahaString(R.string.ui_no_matches), null)
         filter == HistoryFilter.Pending -> Triple(
             Icons.Outlined.Schedule,
-            "No pending transactions",
+            bahaString(R.string.ui_no_pending_transactions),
             null,
         )
         filter == HistoryFilter.Completed -> Triple(
             Icons.Outlined.Check,
-            "No completed transactions",
+            bahaString(R.string.ui_no_completed_transactions),
             null,
         )
         else -> Triple(
             Icons.Outlined.History,
-            "No Activity Yet",
-            "Your first payment will show up here.",
+            bahaString(R.string.ui_no_activity_yet),
+            bahaString(R.string.ui_your_first_payment),
         )
     }
     EmptyState(
@@ -526,12 +538,14 @@ internal fun unifiedFiltered(
         when (item) {
             is HistoryItem.Tx -> {
                 val tx = item.transaction
-                TransactionDisplay.title(tx, mints).contains(normalizedQuery, ignoreCase = true) ||
+                walletUiLabel(TransactionDisplay.title(tx, mints)).contains(normalizedQuery, ignoreCase = true) ||
                     (!tx.isUnfundedAddress && tx.amount.toString().contains(normalizedQuery)) ||
                     tx.displayDescription?.contains(normalizedQuery, ignoreCase = true) == true
             }
             is HistoryItem.Req -> {
-                item.request.displayTitle.contains(normalizedQuery, ignoreCase = true) ||
+                val title = item.request.displayTitle
+                title.contains(normalizedQuery, ignoreCase = true) ||
+                    walletUiLabel(title).contains(normalizedQuery, ignoreCase = true) ||
                     (item.request.amount?.toString()?.contains(normalizedQuery) == true) ||
                     (item.request.totalReceived > 0 &&
                         item.request.totalReceived.toString().contains(normalizedQuery)) ||
@@ -549,8 +563,17 @@ internal fun groupHistoryItems(
     val zone = java.time.ZoneId.systemDefault()
     val today = java.time.Instant.ofEpochMilli(nowEpochMillis).atZone(zone).toLocalDate()
     val yesterday = today.minusDays(1)
-    val weekStart = today.minusDays(today.dayOfWeek.value.toLong() - 1)
-    val monthStart = today.withDayOfMonth(1)
+    val persian = BahaLocale.current.language == "fa"
+    val weekStart = if (persian) {
+        today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.SATURDAY))
+    } else {
+        today.minusDays(today.dayOfWeek.value.toLong() - 1)
+    }
+    val monthStart = if (persian) {
+        today.minusDays(WalletDateFormat.solarDayOfMonth(nowEpochMillis, zone).toLong() - 1)
+    } else {
+        today.withDayOfMonth(1)
+    }
     val buckets = linkedMapOf(
         "Today" to mutableListOf<HistoryItem>(),
         "Yesterday" to mutableListOf<HistoryItem>(),

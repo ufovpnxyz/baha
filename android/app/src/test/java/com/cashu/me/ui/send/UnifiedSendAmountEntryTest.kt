@@ -1,6 +1,8 @@
 package com.cashu.me.ui.send
 
 import com.cashu.me.Core.AmountDisplayPrimary
+import com.cashu.me.Core.BitcoinAmountEntry
+import com.cashu.me.Core.RialCurrency
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,19 +61,27 @@ class UnifiedSendAmountEntryTest {
         // An over-long raw can only arrive pre-seeded; it clamps to the largest
         // amount the entry grammar can express rather than parse-failing to 0.
         assertEquals(
-            UnifiedSendAmountEntry.amountSats("999999999999.99", fiat),
+            UnifiedSendAmountEntry.amountSats("9999999999999999.99", fiat),
             UnifiedSendAmountEntry.amountSats("999999999999999999999999.99", fiat),
         )
         assertEquals(
             UnifiedSendAmountValidation.InsufficientBalance,
             UnifiedSendAmountEntry.validation(
-                amountSats = UnifiedSendAmountEntry.amountSats(
-                    "999999999999999999999999.99",
-                    fiat,
-                ),
+                amountSats = UnifiedSendAmountEntry.amountSats("9876543210.99", fiat),
                 balanceSats = 25_000L,
             ),
         )
+    }
+
+    @Test
+    fun tenDigitSatAmountSwitchesToRialAndBackWithoutLosingDigits() {
+        val rial = BitcoinAmountEntry.context("fiat", 135_000_000_000.0, RialCurrency)
+        val rawSats = "9876543210"
+        val rawRial = BitcoinAmountEntry.convert(rawSats, sats, rial)
+
+        assertEquals("13333333333500", rawRial)
+        assertEquals(rawSats, BitcoinAmountEntry.convert(rawRial, rial, sats))
+        assertEquals(19_753_086_421_980L, UnifiedSendAmountEntry.amountSats("9876543210.99", fiat))
     }
 
     @Test

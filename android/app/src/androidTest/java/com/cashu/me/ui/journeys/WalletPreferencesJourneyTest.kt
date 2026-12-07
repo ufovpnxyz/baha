@@ -1,15 +1,18 @@
 package com.cashu.me.ui.journeys
 
+import android.view.View
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.cashu.me.Core.SettingsStore
+import com.cashu.me.Core.BahaLocale
 import com.cashu.me.test.UiFailureArtifactsRule
 import com.cashu.me.test.WalletJourneyRobot
 import com.cashu.me.test.fixtures.AppTestFixture
 import com.cashu.me.test.fixtures.FixtureMode
 import com.cashu.me.test.fixtures.LaunchedFixture
 import com.cashu.me.ui.testing.UiTestTags
+import com.cashu.me.R
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.*
 import org.junit.Rule
@@ -29,10 +32,40 @@ class WalletPreferencesJourneyTest {
         robot.awaitTag(UiTestTags.WalletScreen).tapDescription("Settings").awaitTag(UiTestTags.SettingsScreen)
     }
 
+    @Test fun changingLanguageUpdatesSettingsLabelsResourcesAndDirectionTogether() {
+        val app = settings()
+        robot.tapText("Language").awaitText("App language")
+        compose.onNode(hasText("English") and isSelected()).assertExists()
+        robot.tapText("فارسی")
+            .awaitTag(UiTestTags.SettingsScreen)
+            .awaitText("تنظیمات")
+            .awaitText("نمایش")
+            .awaitText("ارز")
+        app.scenario.onActivity { activity ->
+            assertEquals("fa", BahaLocale.current.language)
+            assertEquals(View.LAYOUT_DIRECTION_RTL, activity.resources.configuration.layoutDirection)
+            assertEquals("تنظیمات", activity.getString(R.string.ui_settings))
+        }
+
+        robot.tapText("زبان").awaitText("زبان برنامه")
+        compose.onNode(hasText("فارسی") and isSelected()).assertExists()
+        robot.tapText("English")
+            .awaitTag(UiTestTags.SettingsScreen)
+            .awaitText("Settings")
+            .awaitText("Display")
+            .awaitText("Currency")
+        compose.onNodeWithText("تنظیمات").assertDoesNotExist()
+        app.scenario.onActivity { activity ->
+            assertEquals("en", BahaLocale.current.language)
+            assertEquals(View.LAYOUT_DIRECTION_LTR, activity.resources.configuration.layoutDirection)
+            assertEquals("Settings", activity.getString(R.string.ui_settings))
+        }
+    }
+
     @Test fun currencySelectionChangesRateAndPersistsWithoutChangingWalletFunds() {
         val app = settings()
         val originalBalance = app.container.walletManager.state.value.balance
-        for ((code, rate) in listOf("EUR" to 80_000.0, "USD" to 100_000.0)) {
+        for ((code, rate) in listOf("IRR" to 136_400_000_000.0, "USD" to 100_000.0)) {
             robot.tapText("Currency").tapText(code).awaitTag(UiTestTags.SettingsScreen)
             compose.waitUntil { app.container.priceService.state.value.btcPrice == rate }
             assertEquals(code, app.container.settingsManager.state.value.bitcoinPriceCurrency)
@@ -44,7 +77,7 @@ class WalletPreferencesJourneyTest {
             app.scenario.recreate()
             robot.awaitTag(UiTestTags.SettingsScreen).awaitText(code)
         }
-        robot.tapText("Currency").tapText("Off").awaitTag(UiTestTags.SettingsScreen).awaitText("Off")
+        robot.tapText("Currency").tapText("Sats only").awaitTag(UiTestTags.SettingsScreen).awaitText("Sats only")
         assertFalse(SettingsStore(ApplicationProvider.getApplicationContext()).showFiatBalance)
         assertEquals(originalBalance, app.container.walletManager.state.value.balance)
     }

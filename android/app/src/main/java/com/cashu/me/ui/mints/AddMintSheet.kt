@@ -1,5 +1,7 @@
 package com.cashu.me.ui.mints
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -122,7 +124,7 @@ fun AddMintFormBody(
                 url = it
                 error = null
             },
-            label = "Mint URL",
+            label = bahaString(R.string.ui_mint_url),
             placeholder = "https://…",
             singleLine = true,
             isError = error != null,
@@ -145,7 +147,7 @@ fun AddMintFormBody(
                         },
                         modifier = Modifier.testTag(UiTestTags.AddMintClear),
                     ) {
-                        Icon(Icons.Outlined.Cancel, contentDescription = "Clear")
+                        Icon(Icons.Outlined.Cancel, contentDescription = bahaString(R.string.ui_clear))
                     }
                 }
             } else {
@@ -156,8 +158,7 @@ fun AddMintFormBody(
         Text(
             // The label and placeholder already say "enter a mint URL"; the only
             // load-bearing sentence here is the trust one.
-            text = "Mints are run by third parties; this wallet isn't affiliated " +
-                "with any of them. Only add a mint you trust.",
+            text = bahaString(R.string.ui_mint_trust_notice),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -169,7 +170,7 @@ fun AddMintFormBody(
             horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.snug),
         ) {
             SecondaryButton(
-                text = "Paste",
+                text = bahaString(R.string.ui_paste),
                 onClick = ::pasteFromClipboard,
                 enabled = !isAdding,
                 modifier = Modifier
@@ -177,7 +178,7 @@ fun AddMintFormBody(
                     .testTag(UiTestTags.AddMintPaste),
             )
             PrimaryButton(
-                text = "Add mint",
+                text = bahaString(R.string.ui_add_mint),
                 onClick = ::addMint,
                 enabled = url.isNotBlank() && !isAdding,
                 loading = isAdding,
@@ -219,7 +220,7 @@ fun AddMintSheet(
             ) {
                 // Reached from the Mints tab, not through the "Add by URL" link, so
                 // this one keeps the plain name.
-                FlowSheetTitle(title = "Add mint")
+                FlowSheetTitle(title = bahaString(R.string.ui_add_mint))
 
                 AddMintFormBody(
                     walletManager = walletManager,

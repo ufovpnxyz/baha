@@ -4,6 +4,7 @@ import com.cashu.me.Core.AmountDisplayPrimary
 import com.cashu.me.Core.BitcoinAmountEntry
 import com.cashu.me.Core.BitcoinAmountEntryContext
 import com.cashu.me.Core.UnitAmountEntry
+import com.cashu.me.Core.DollarCurrency
 
 internal data class ReceiveAmountEntryContext(
     val quoteUnit: String,
@@ -12,11 +13,8 @@ internal data class ReceiveAmountEntryContext(
 ) {
     val isSatQuote: Boolean = quoteUnit.equals("sat", ignoreCase = true)
     val isFiatPrimary: Boolean = isSatQuote && bitcoin.primary == AmountDisplayPrimary.Fiat
-    val entryDecimals: Int = if (isFiatPrimary) FIAT_DECIMALS else mintUnitDecimals
+    val entryDecimals: Int = if (isFiatPrimary) bitcoin.fiatDecimals else mintUnitDecimals
 
-    private companion object {
-        const val FIAT_DECIMALS = 2
-    }
 }
 
 internal enum class ReceiveAmountValidation {
@@ -31,10 +29,11 @@ internal object ReceiveAmountEntry {
         mintUnitDecimals: Int,
         preferredPrimary: String,
         btcPrice: Double,
+        fiatCurrency: String = DollarCurrency,
     ): ReceiveAmountEntryContext = ReceiveAmountEntryContext(
         quoteUnit = quoteUnit,
         mintUnitDecimals = mintUnitDecimals,
-        bitcoin = BitcoinAmountEntry.context(preferredPrimary, btcPrice),
+        bitcoin = BitcoinAmountEntry.context(preferredPrimary, btcPrice, fiatCurrency),
     )
 
     fun amountBaseUnits(raw: String, context: ReceiveAmountEntryContext): Long =

@@ -1,5 +1,7 @@
 package com.cashu.me.ui.components
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -99,7 +101,7 @@ fun CashuRequestRow(
                 onClick = onClick,
                 onLongClick = onLongClick,
                 onLongClickLabel = if (onLongClick != null) {
-                    "Remove request from history"
+                    bahaString(R.string.ui_remove_request_from_history)
                 } else {
                     null
                 },
@@ -111,7 +113,7 @@ fun CashuRequestRow(
         DirectionIcon(incoming = true)
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = request.displayTitle,
+                text = walletUiLabel(request.displayTitle),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,

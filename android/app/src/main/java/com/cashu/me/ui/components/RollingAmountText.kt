@@ -83,6 +83,7 @@ internal fun RollingAmountText(
             .onPlaced { roll.coordinates = it }
             .drawWithContent { roll.draw(this) },
         maxLines = maxLines,
+        softWrap = maxLines != 1,
         overflow = overflow,
         autoSize = autoSize,
         onTextLayout = roll::onTextLayout,

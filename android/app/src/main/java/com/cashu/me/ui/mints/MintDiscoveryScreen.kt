@@ -1,5 +1,7 @@
 package com.cashu.me.ui.mints
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -161,14 +163,14 @@ fun MintDiscoveryContent(
                     horizontal = CashuTheme.spacing.comfortable,
                     vertical = CashuTheme.spacing.snug,
                 ),
-            placeholder = "Search mints",
+            placeholder = bahaString(R.string.ui_search_mints),
         )
 
         if (!settings.useWebsockets) {
             EmptyState(
                 icon = Icons.Outlined.SignalCellularConnectedNoInternet0Bar,
-                title = "WebSockets Required",
-                supporting = "Discovery uses Nostr relays over WebSockets. Enable them in Settings → Privacy.",
+                title = bahaString(R.string.ui_websockets_required),
+                supporting = bahaString(R.string.ui_discovery_uses_nostr_relays_over_websockets_enable_them_in_settin),
             )
             return@Column
         }
@@ -189,22 +191,22 @@ fun MintDiscoveryContent(
                     when {
                         query.isNotBlank() -> EmptyState(
                             icon = Icons.Outlined.SearchOff,
-                            title = "No Results",
+                            title = bahaString(R.string.ui_no_results),
                             supporting = "No mint matches \"$query\".",
                             fillHeight = false,
                         )
                         discoveryState.hasCompletedDiscovery -> EmptyState(
                             icon = Icons.Outlined.SearchOff,
-                            title = "No mints found",
-                            supporting = "Mints announced on Nostr show up here as they arrive. Pull down to refresh or tap Retry.",
-                            actionLabel = "Retry",
+                            title = bahaString(R.string.ui_no_mints_found),
+                            supporting = bahaString(R.string.ui_mints_announced_on_nostr_show_up_here_as_they_arrive_pull_down_to),
+                            actionLabel = bahaString(R.string.ui_retry),
                             onAction = refreshDiscovery,
                             fillHeight = false,
                         )
                         else -> EmptyState(
                             icon = Icons.Outlined.SignalCellularConnectedNoInternet0Bar,
-                            title = "Listening on Nostr…",
-                            supporting = "Mints announced on Nostr show up here as they arrive.",
+                            title = bahaString(R.string.ui_listening_on_nostr),
+                            supporting = bahaString(R.string.ui_mints_announced_on_nostr_show_up_here_as_they_arrive),
                             fillHeight = false,
                         )
                     }
@@ -223,7 +225,7 @@ fun MintDiscoveryContent(
 
                     if (addedMints.isNotEmpty()) {
                         item(key = "added-header") {
-                            DiscoverySectionHeader("Added", modifier = Modifier.animateItem())
+                            DiscoverySectionHeader(bahaString(R.string.ui_added), modifier = Modifier.animateItem())
                         }
                         items(addedMints, key = { "mint-${it.url}" }) { mint ->
                             Column(modifier = Modifier.animateItem()) {
@@ -238,7 +240,7 @@ fun MintDiscoveryContent(
 
                     if (discoverableMints.isNotEmpty()) {
                         item(key = "discovered-header") {
-                            DiscoverySectionHeader("Discovered", modifier = Modifier.animateItem())
+                            DiscoverySectionHeader(bahaString(R.string.ui_discovered), modifier = Modifier.animateItem())
                         }
                         items(discoverableMints, key = { "mint-${it.url}" }) { mint ->
                             Column(modifier = Modifier.animateItem()) {
@@ -367,7 +369,7 @@ private fun DiscoveryRow(
                     Icon(
                         imageVector = if (isAdded) Icons.Filled.CheckCircle else Icons.Outlined.AddCircle,
                         contentDescription = when {
-                            isAdded -> "Added"
+                            isAdded -> bahaString(R.string.ui_added)
                             rowState is DiscoveryRowState.Failed -> "Retry adding $displayName"
                             else -> "Add $displayName"
                         },
@@ -393,7 +395,7 @@ private fun DiscoveringRow(modifier: Modifier = Modifier) {
                 horizontal = CashuTheme.spacing.comfortable,
                 vertical = CashuTheme.spacing.snug,
             )
-            .semantics { contentDescription = "Discovering mints" },
+            .semantics { contentDescription = bahaString(R.string.ui_discovering_mints) },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.default),
     ) {
@@ -404,7 +406,7 @@ private fun DiscoveringRow(modifier: Modifier = Modifier) {
             LoadingIndicator(modifier = Modifier.size(28.dp))
         }
         Text(
-            text = "Discovering mints…",
+            text = bahaString(R.string.ui_discovering_mints_2),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

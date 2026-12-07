@@ -1,5 +1,8 @@
 package com.cashu.me.ui.settings
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import android.content.ClipData
@@ -94,10 +97,10 @@ fun NwcSettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Wallet Connect", style = MaterialTheme.typography.titleMedium) },
+                title = { Text(stringResource(R.string.ui_wallet_connect), style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = bahaString(R.string.ui_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -113,8 +116,7 @@ fun NwcSettingsScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             Text(
-                text = "Connect a Nostr app to this wallet. Paired apps can check your balance, " +
-                    "create invoices, and pay Lightning invoices with your ecash.",
+                text = bahaString(R.string.ui_nwc_pairing_details),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(
@@ -124,7 +126,7 @@ fun NwcSettingsScreen(
             )
 
             ToggleRow(
-                title = "Enable Wallet Connect",
+                title = bahaString(R.string.ui_enable_wallet_connect),
                 subtitle = nwcStatusText(nwcState),
                 checked = nwcState.isEnabled,
                 onCheckedChange = { enabled ->
@@ -139,7 +141,7 @@ fun NwcSettingsScreen(
             )
 
             when {
-                walletState.mints.isEmpty() -> SettingsFooterText("Add a mint first to use Wallet Connect.")
+                walletState.mints.isEmpty() -> SettingsFooterText(bahaString(R.string.ui_nwc_requires_mint))
                 nwcState.errorMessage != null -> InlineNotice(
                     text = nwcState.errorMessage!!,
                     modifier = Modifier.padding(
@@ -155,7 +157,7 @@ fun NwcSettingsScreen(
 
             val connectionUri = nwcState.connectionUri
             if (nwcState.isEnabled && connectionUri != null) {
-                SectionHeader("Connection")
+                SectionHeader(stringResource(R.string.ui_connection))
                 NwcConnectionRow(
                     uri = connectionUri,
                     isRunning = nwcState.isRunning,
@@ -165,7 +167,7 @@ fun NwcSettingsScreen(
                             clipboard.setClipEntry(
                                 ClipEntry(ClipData.newPlainText("Wallet Connect", connectionUri)),
                             )
-                            confirmationToastController?.show("Copied connection code")
+                            confirmationToastController?.show(bahaString(R.string.ui_copied_connection_code))
                         }
                     },
                 )
@@ -173,30 +175,33 @@ fun NwcSettingsScreen(
                     "Keep this code private. Anyone with it can spend within your payment limit.",
                 )
 
-                SectionHeader("Spending")
+                SectionHeader(stringResource(R.string.ui_spending))
                 val selectedMintName = walletState.mints
                     .firstOrNull { it.url == nwcState.selectedMintUrl }
                     ?.name
                     ?: nwcState.selectedMintUrl
                     ?: "Select a mint"
                 NavRow(
-                    title = "Mint",
+                    title = bahaString(R.string.ui_mint),
                     subtitle = selectedMintName,
                     enabled = walletState.mints.isNotEmpty(),
                     onClick = { mintPickerOpen = walletState.mints.isNotEmpty() },
                 )
                 NavRow(
-                    title = "Payment limit",
+                    title = bahaString(R.string.ui_payment_limit),
                     subtitle = nwcState.budgetSats?.let {
-                        "${amountFormatter.formatWalletSats(it, settings.useBitcoinSymbol)} per payment"
-                    } ?: "No limit",
+                        bahaString(
+                            R.string.ui_nwc_per_payment,
+                            amountFormatter.formatWalletSats(it, settings.useBitcoinSymbol),
+                        )
+                    } ?: bahaString(R.string.ui_no_limit),
                     onClick = { budgetSheetOpen = true },
                 )
-                SettingsFooterText("Payments are sent as ecash from this mint over your Nostr relays.")
+                SettingsFooterText(bahaString(R.string.ui_nwc_mint_payment_details))
 
                 Spacer(Modifier.height(CashuTheme.spacing.default))
                 NavRow(
-                    title = "Reset connection",
+                    title = bahaString(R.string.ui_reset_connection),
                     leadingIcon = Icons.Outlined.RestartAlt,
                     onClick = { resetConfirmationOpen = true },
                     enabled = !nwcState.isBusy,
@@ -220,7 +225,7 @@ fun NwcSettingsScreen(
                 }
             },
             onDismiss = { mintPickerOpen = false },
-            title = "Mint",
+            title = bahaString(R.string.ui_mint),
         )
     }
 
@@ -237,7 +242,7 @@ fun NwcSettingsScreen(
 
     if (connectionQrOpen) {
         QrDetailSheet(
-            title = "Wallet Connect",
+            title = bahaString(R.string.ui_wallet_connect),
             content = nwcState.connectionUri.orEmpty(),
             onDismiss = { connectionQrOpen = false },
         )
@@ -245,9 +250,9 @@ fun NwcSettingsScreen(
 
     if (resetConfirmationOpen) {
         ActionConfirmationSheet(
-            title = "Reset connection?",
-            message = "This creates a new connection code. Apps paired with the current code will stop working until you share the new code with them.",
-            actionLabel = "Delete",
+            title = bahaString(R.string.ui_reset_connection_2),
+            message = bahaString(R.string.ui_this_creates_a_new_connection_code_apps_paired_with_the_current_c),
+            actionLabel = bahaString(R.string.ui_delete),
             destructive = true,
             onConfirm = {
                 resetConfirmationOpen = false
@@ -298,11 +303,11 @@ private fun NwcConnectionRow(
             overflow = TextOverflow.MiddleEllipsis,
         )
         IconButton(onClick = onCopy) {
-            Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy connection code")
+            Icon(Icons.Outlined.ContentCopy, contentDescription = bahaString(R.string.ui_copy_connection_code))
         }
         Icon(
             imageVector = Icons.Outlined.QrCode2,
-            contentDescription = "Show QR code",
+            contentDescription = bahaString(R.string.ui_show_qr_code),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(CashuTheme.spacing.loose),
         )
@@ -325,9 +330,9 @@ private fun NwcBudgetSheet(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.default),
         ) {
-            Text("Payment limit", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.ui_payment_limit), style = MaterialTheme.typography.titleMedium)
             Text(
-                "Caps how much a single payment can spend. Leave empty for no limit.",
+                stringResource(R.string.ui_caps_how_much_a_single_payment_can_spend_leave_empty_for_no_limit),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -337,13 +342,13 @@ private fun NwcBudgetSheet(
                     text = value.filter(Char::isDigit).take(12)
                 },
                 modifier = Modifier.fillMaxWidth(),
-                label = "Sats per payment",
-                placeholder = "No limit",
+                label = bahaString(R.string.ui_sats_per_payment),
+                placeholder = bahaString(R.string.ui_no_limit),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
             )
             PrimaryButton(
-                text = "Save",
+                text = bahaString(R.string.ui_save),
                 onClick = {
                     onSave(text.toLongOrNull()?.takeIf { it > 0 })
                 },

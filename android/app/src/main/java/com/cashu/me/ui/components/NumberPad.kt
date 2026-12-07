@@ -1,5 +1,7 @@
 package com.cashu.me.ui.components
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -24,10 +26,13 @@ import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -38,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cashu.me.Core.AmountFormatter
 import com.cashu.me.Core.UnitAmountEntry
+import com.cashu.me.Core.localizedDigits
 import com.cashu.me.ui.theme.CashuTheme
 
 // Minimal keypad: no background boxes, just numbers with subtle press feedback.
@@ -72,61 +78,63 @@ fun NumberPad(
         listOf("7", "8", "9"),
         listOf(separatorKey, "0", "delete"),
     )
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val keyHeight = ((maxHeight - KeyGap * 3) / 4)
-            .coerceIn(NumberPadMinimumKeyHeight, NumberPadPreferredKeyHeight)
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(KeyGap),
-        ) {
-            rows.forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(KeyGap),
-                ) {
-                    row.forEach { key ->
-                        when (key) {
-                            "" -> Box(modifier = Modifier.weight(1f).height(keyHeight))
-                            separatorKey -> NumberPadKey(
-                                modifier = Modifier.weight(1f).height(keyHeight),
-                                contentDescription = "Decimal point",
-                                onClick = {
-                                    onAmountChange(UnitAmountEntry.appendSeparator(amount, decimals))
-                                },
-                            ) {
-                                Text(
-                                    text = key,
-                                    style = CashuTheme.type.numberPadKey,
-                                )
-                            }
-                            "delete" -> NumberPadKey(
-                                modifier = Modifier.weight(1f).height(keyHeight),
-                                contentDescription = "Delete. Long press to clear.",
-                                onClick = {
-                                    if (amount.isNotEmpty()) {
-                                        onAmountChange(UnitAmountEntry.backspace(amount))
-                                    }
-                                },
-                                onLongClick = {
-                                    if (amount.isNotEmpty()) onAmountChange("")
-                                },
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.Backspace,
-                                    contentDescription = null,
-                                )
-                            }
-                            else -> NumberPadKey(
-                                modifier = Modifier.weight(1f).height(keyHeight),
-                                contentDescription = key,
-                                onClick = {
-                                    onAmountChange(UnitAmountEntry.append(key, amount, decimals))
-                                },
-                            ) {
-                                Text(
-                                    text = key,
-                                    style = CashuTheme.type.numberPadKey,
-                                )
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+            val keyHeight = ((maxHeight - KeyGap * 3) / 4)
+                .coerceIn(NumberPadMinimumKeyHeight, NumberPadPreferredKeyHeight)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(KeyGap),
+            ) {
+                rows.forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(KeyGap),
+                    ) {
+                        row.forEach { key ->
+                            when (key) {
+                                "" -> Box(modifier = Modifier.weight(1f).height(keyHeight))
+                                separatorKey -> NumberPadKey(
+                                    modifier = Modifier.weight(1f).height(keyHeight),
+                                    contentDescription = bahaString(R.string.ui_decimal_point),
+                                    onClick = {
+                                        onAmountChange(UnitAmountEntry.appendSeparator(amount, decimals))
+                                    },
+                                ) {
+                                    Text(
+                                        text = key.localizedDigits(),
+                                        style = CashuTheme.type.numberPadKey,
+                                    )
+                                }
+                                "delete" -> NumberPadKey(
+                                    modifier = Modifier.weight(1f).height(keyHeight),
+                                    contentDescription = bahaString(R.string.ui_delete_long_press_to_clear),
+                                    onClick = {
+                                        if (amount.isNotEmpty()) {
+                                            onAmountChange(UnitAmountEntry.backspace(amount))
+                                        }
+                                    },
+                                    onLongClick = {
+                                        if (amount.isNotEmpty()) onAmountChange("")
+                                    },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.Backspace,
+                                        contentDescription = null,
+                                    )
+                                }
+                                else -> NumberPadKey(
+                                    modifier = Modifier.weight(1f).height(keyHeight),
+                                    contentDescription = key.localizedDigits(),
+                                    onClick = {
+                                        onAmountChange(UnitAmountEntry.append(key, amount, decimals))
+                                    },
+                                ) {
+                                    Text(
+                                        text = key.localizedDigits(),
+                                        style = CashuTheme.type.numberPadKey,
+                                    )
+                                }
                             }
                         }
                     }
@@ -236,7 +244,7 @@ private fun NumberPadKey(
                 interactionSource = interactionSource,
                 indication = null, // No ripple — opacity handles feedback
                 onClickLabel = contentDescription,
-                onLongClickLabel = onLongClick?.let { "Clear" },
+                onLongClickLabel = onLongClick?.let { bahaString(R.string.ui_clear) },
                 onLongClick = onLongClick?.let {
                     {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)

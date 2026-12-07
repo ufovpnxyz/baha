@@ -1,5 +1,10 @@
 package com.cashu.me.ui.components
 
+import android.icu.text.RelativeDateTimeFormatter
+import android.icu.util.ULocale
+import com.cashu.me.Core.BahaLocale
+import com.cashu.me.Core.WalletDateFormat
+import com.cashu.me.Core.localizedDigits
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -21,15 +26,29 @@ fun formatRelativeTimestamp(
     epochMillis: Long,
     nowMillis: Long = System.currentTimeMillis(),
     zone: ZoneId = ZoneId.systemDefault(),
-    locale: Locale = Locale.getDefault(),
+    locale: Locale = BahaLocale.current,
 ): String {
     val deltaMs = (nowMillis - epochMillis).coerceAtLeast(0)
-    if (TimeUnit.MILLISECONDS.toSeconds(deltaMs) < 60) return "Now"
+    val persian = locale.language == "fa"
+    if (TimeUnit.MILLISECONDS.toSeconds(deltaMs) < 60) return if (persian) "همین حالا" else "Now"
 
     val nowZoned = Instant.ofEpochMilli(nowMillis).atZone(zone)
     val thenZoned = Instant.ofEpochMilli(epochMillis).atZone(zone)
     val nowDate: LocalDate = nowZoned.toLocalDate()
     val thenDate: LocalDate = thenZoned.toLocalDate()
+
+    if (persian) {
+        val time = { WalletDateFormat.solarPart(epochMillis, zone, "Hm") }
+        val minutes = TimeUnit.MILLISECONDS.toMinutes(deltaMs)
+        return when {
+            thenDate == nowDate && minutes < 60 -> "${minutes.toString().localizedDigits(locale)} دقیقه پیش"
+            thenDate == nowDate -> time()
+            thenDate == nowDate.minusDays(1) -> "دیروز ${time()}"
+            WalletDateFormat.solarYear(epochMillis, zone) == WalletDateFormat.solarYear(nowMillis, zone) ->
+                WalletDateFormat.solarPart(epochMillis, zone, "MMMd")
+            else -> WalletDateFormat.solarPart(epochMillis, zone, "yMMMd")
+        }
+    }
 
     val shortTime = DateTimeFormatter.ofPattern("HH:mm", locale)
     val sameYearDate = DateTimeFormatter.ofPattern("MMM d", locale)
@@ -80,6 +99,21 @@ fun formatRelativeRecency(
     val minutes = ChronoUnit.MINUTES.between(cursor, now)
     cursor = cursor.plusMinutes(minutes)
     val seconds = ChronoUnit.SECONDS.between(cursor, now)
+
+    if (BahaLocale.current.language == "fa") {
+        val formatter = RelativeDateTimeFormatter.getInstance(ULocale.forLanguageTag("fa-IR-u-nu-arabext"))
+        val (value, relativeUnit) = when {
+            years > 0 -> years to RelativeDateTimeFormatter.RelativeUnit.YEARS
+            months > 0 -> months to RelativeDateTimeFormatter.RelativeUnit.MONTHS
+            days >= 7 -> days / 7 to RelativeDateTimeFormatter.RelativeUnit.WEEKS
+            days > 0 -> days to RelativeDateTimeFormatter.RelativeUnit.DAYS
+            hours > 0 -> hours to RelativeDateTimeFormatter.RelativeUnit.HOURS
+            minutes > 0 -> minutes to RelativeDateTimeFormatter.RelativeUnit.MINUTES
+            seconds > 0 -> seconds to RelativeDateTimeFormatter.RelativeUnit.SECONDS
+            else -> return "همین حالا"
+        }
+        return formatter.format(value.toDouble(), RelativeDateTimeFormatter.Direction.LAST, relativeUnit)
+    }
 
     fun ago(value: Long, singular: String, plural: String = singular): String =
         "$value ${if (value == 1L) singular else plural} ago"

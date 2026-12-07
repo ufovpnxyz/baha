@@ -1,6 +1,14 @@
 package com.cashu.me.ui.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
@@ -11,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -33,6 +42,33 @@ class FailedTransactionRowComposeTest {
     @Test fun failedPaymentUsesXAndPendingAmountColorWithoutAStatusLine() = verifyFailedRow(dark = false)
 
     @Test fun failedPaymentUsesXAndPendingAmountColorInDarkMode() = verifyFailedRow(dark = true)
+
+    @Test
+    fun largePersianAmountsKeepAllDigitsInNarrowRows() {
+        val amounts = listOf("+₿۹٬۸۷۶٬۵۴۳٬۲۱۰", "+\$۹٬۸۷۶٬۵۴۳٬۲۱۰٫۰۰", "+۱۳٬۳۳۳٬۳۳۳٬۳۳۳٬۵۰۰ ریال")
+        compose.setCashuContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale = 2f),
+                LocalLayoutDirection provides LayoutDirection.Rtl,
+            ) {
+                Column(Modifier.width(120.dp)) {
+                    amounts.forEach { AmountText(text = it, animated = false) }
+                }
+            }
+        }
+
+        for (amount in amounts) {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(amount, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertEquals(amount, layout.layoutInput.text.text)
+            assertEquals(1, layout.lineCount)
+            assertFalse(layout.didOverflowWidth)
+            assertFalse(layout.isLineEllipsized(0))
+        }
+    }
 
     private fun verifyFailedRow(dark: Boolean) {
         var failureColor = Color.Unspecified

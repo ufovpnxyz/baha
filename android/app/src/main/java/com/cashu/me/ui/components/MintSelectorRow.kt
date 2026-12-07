@@ -1,5 +1,8 @@
 package com.cashu.me.ui.components
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -134,11 +137,11 @@ fun MintSelectorRow(
                     modifier = Modifier
                         .defaultMinSize(minWidth = 0.dp, minHeight = MinimumTouchTarget)
                         .heightIn(min = MinimumTouchTarget)
-                        .semantics { contentDescription = "Send maximum" },
+                        .semantics { contentDescription = bahaString(R.string.ui_send_maximum) },
                     contentPadding = ActionPadding,
                 ) {
                     Text(
-                        text = "Send Max",
+                        text = bahaString(R.string.ui_send_max),
                         style = CashuTheme.type.mintSelector,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -197,7 +200,7 @@ private fun MintIdentity(
                     .clearAndSetSemantics {
                         contentDescription = description
                         role = Role.Button
-                        onClick(label = "Choose a different mint") {
+                        onClick(label = bahaString(R.string.ui_choose_a_different_mint)) {
                             onPickMint()
                             true
                         }
@@ -231,7 +234,7 @@ private fun MintIdentity(
                 )
                 if (showBalance && balanceText != null) {
                     Spacer(Modifier.width(CashuTheme.spacing.snug))
-                    MintBalance(balanceText, Modifier.alignByBaseline())
+                    MintBalance(balanceText)
                 }
             }
         }
@@ -259,14 +262,12 @@ private fun MintName(name: String) {
  */
 @Composable
 private fun MintBalance(balanceText: String, modifier: Modifier = Modifier) {
-    Text(
-        text = bitcoinAmountText(balanceText),
+    AmountText(
+        text = balanceText,
         modifier = modifier,
-        style = CashuTheme.type.mintSelector,
-        fontWeight = FontWeight.SemiBold,
+        style = CashuTheme.type.mintSelector.copy(fontWeight = FontWeight.SemiBold),
         color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
+        animated = false,
     )
 }
 
@@ -341,14 +342,14 @@ fun AmountEntryMintSelector(
                         modifier = Modifier
                             .defaultMinSize(minWidth = MinimumTouchTarget, minHeight = MinimumTouchTarget)
                             .semantics {
-                                contentDescription = "Send maximum"
+                                contentDescription = bahaString(R.string.ui_send_maximum)
                                 if (isFindingMax) stateDescription = "Checking the network fee"
                             },
                         contentPadding = PaddingValues(horizontal = 0.dp),
                     ) {
                         // The label keeps the button's width while the spinner stands in.
                         Box(contentAlignment = Alignment.Center) {
-                            Text("Max", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+                            Text(stringResource(R.string.ui_max), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.alpha(if (isFindingMax) 0f else 1f))
                             if (isFindingMax) {

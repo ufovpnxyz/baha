@@ -1,5 +1,7 @@
 package com.cashu.me.Core
 
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.util.Locale
@@ -8,7 +10,7 @@ import com.cashu.me.Core.Protocols.CurrencyAmount
 import com.cashu.me.Core.Protocols.CurrencyRegistry
 
 class AmountFormatter(
-    private val locale: Locale = Locale.getDefault(),
+    private val locale: Locale = BahaLocale.current,
 ) : CurrencyDisplay {
     /**
      * The locale's decimal separator ("." or ","), used as the keypad's decimal
@@ -38,7 +40,7 @@ class AmountFormatter(
         affix = if (useBitcoinSymbol) {
             AmountParts.Affix.Prefix("₿")
         } else {
-            AmountParts.Affix.Suffix("sat")
+            AmountParts.Affix.Suffix(if (locale.language == "fa") "ساتوشی" else "sat")
         },
     )
 
@@ -55,6 +57,9 @@ class AmountFormatter(
 
     /** Where this currency's symbol sits, and what it is. */
     fun currencyAffix(currencyCode: String): AmountParts.Affix {
+        if (currencyCode.equals(RialCurrency, ignoreCase = true)) {
+            return AmountParts.Affix.Prefix(if (locale.language == "fa") "ریال" else RialCurrency, separator = " ")
+        }
         val format = NumberFormat.getCurrencyInstance(Locale.US).apply {
             runCatching { currency = java.util.Currency.getInstance(currencyCode.uppercase()) }
         }
@@ -70,7 +75,7 @@ class AmountFormatter(
 
     /**
      * Converted fiat decomposed for typesetting. Null on the same terms as
-     * [formatFiat] — no price, or a sub-cent dust result.
+     * [formatFiat] — no price, or dust in currencies without extra precision.
      *
      * Kept alongside [formatFiat] rather than replacing it: a trailing currency
      * symbol joins tight while a unit *word* joins with a space, and collapsing
@@ -78,21 +83,28 @@ class AmountFormatter(
      * for some currency codes. `fiatPartsJoinMatchesFormatFiat` asserts the two
      * agree across every currency the app offers.
      */
-    fun fiatParts(amountSats: Long, btcPrice: Double?, currencyCode: String): AmountParts? {
-        val price = btcPrice ?: return null
-        val fiat = amountSats.toDouble() / 100_000_000.0 * price
-        if (fiat < 0.01) return null
+    fun fiatParts(
+        amountSats: Long,
+        btcPrice: Double?,
+        currencyCode: String,
+        showZero: Boolean = false,
+    ): AmountParts? {
+        val price = btcPrice?.takeIf { it.isFinite() && it > 0 } ?: return null
+        val fiat = BigDecimal.valueOf(amountSats, 8).multiply(BigDecimal.valueOf(price))
         val affix = currencyAffix(currencyCode)
-        val format = NumberFormat.getCurrencyInstance(Locale.US).apply {
-            minimumFractionDigits = 2
-            maximumFractionDigits = 2
-            runCatching { currency = java.util.Currency.getInstance(currencyCode.uppercase()) }
+        if (fiat < BigDecimal.valueOf(minimumFiatAmount(currencyCode)) && !(showZero && amountSats == 0L)) {
+            if (fiat.signum() <= 0 || !currencyCode.equals(DollarCurrency, ignoreCase = true)) return null
+            val subcentFormat = fiatNumberFormat(2).apply {
+                maximumFractionDigits = 6
+                roundingMode = RoundingMode.DOWN
+            }
+            return if (fiat < BigDecimal.valueOf(0.000001)) {
+                AmountParts(subcentFormat.format(0.000001), AmountParts.Affix.Prefix("<$"))
+            } else {
+                AmountParts(subcentFormat.format(fiat), affix)
+            }
         }
-        (format as? java.text.DecimalFormat)?.apply {
-            positivePrefix = ""
-            positiveSuffix = ""
-        }
-        return AmountParts(value = format.format(fiat), affix = affix)
+        return AmountParts(fiatNumberFormat(fiatDecimals(currencyCode)).format(fiat), affix)
     }
 
     /**
@@ -138,7 +150,7 @@ class AmountFormatter(
         val intValue = parts.getOrNull(0)?.toLongOrNull() ?: 0L
         val grouped = NumberFormat.getIntegerInstance(locale).format(intValue)
         if (!raw.contains(UnitAmountEntry.SEPARATOR)) return grouped
-        return grouped + decimalSeparator + parts.getOrNull(1).orEmpty()
+        return grouped + decimalSeparator + parts.getOrNull(1).orEmpty().localizedDigits(locale)
     }
 
     /**
@@ -151,7 +163,7 @@ class AmountFormatter(
         // A currency symbol tucks tight on both sides, unlike a unit word.
         return when (val affix = parts.affix) {
             is AmountParts.Affix.None -> parts.value
-            is AmountParts.Affix.Prefix -> affix.symbol + parts.value
+            is AmountParts.Affix.Prefix -> parts.joined
             is AmountParts.Affix.Suffix -> parts.value + affix.word
         }
     }
@@ -169,11 +181,16 @@ class AmountFormatter(
     }
 
     override fun formatFiat(amountSats: Long, btcPrice: Double?, currencyCode: String): String? {
+        if (currencyCode.equals(DollarCurrency, ignoreCase = true)) {
+            return fiatParts(amountSats, btcPrice, currencyCode)?.joined
+        }
         val price = btcPrice ?: return null
         val fiat = amountSats.toDouble() / 100_000_000.0 * price
-        // Sub-cent conversions are never displayed — dust would render as a
-        // misleading "$0.00". Mirrors iOS AmountFormatter.fiat(sats:btcPrice:).
-        if (fiat < 0.01) return null
+        // Other currencies retain their normal precision and dust threshold.
+        if (!fiat.isFinite() || fiat < minimumFiatAmount(currencyCode)) return null
+        if (currencyCode.equals(RialCurrency, ignoreCase = true)) {
+            return fiatParts(amountSats, btcPrice, currencyCode)?.joined
+        }
         // Wallet amounts use one stable currency presentation regardless of the
         // device locale. In particular, USD must be "$60.00", not "US$60.00"
         // or "60.00 $" on devices whose locale is outside the US.
@@ -182,10 +199,33 @@ class AmountFormatter(
             maximumFractionDigits = 2
         }
         runCatching { format.currency = java.util.Currency.getInstance(currencyCode.uppercase()) }
+        if (locale.language == "fa") {
+            val value = fiatNumberFormat(fiatDecimals(currencyCode)).format(fiat)
+            return when (val affix = currencyAffix(currencyCode)) {
+                is AmountParts.Affix.Prefix -> affix.symbol + value
+                is AmountParts.Affix.Suffix -> value + affix.word
+                AmountParts.Affix.None -> value
+            }
+        }
         return format.format(fiat)
     }
 
+    internal fun formatBitcoinPrice(price: Double, currencyCode: String): String {
+        val value = fiatNumberFormat(0).format(price)
+        return AmountParts(value, currencyAffix(currencyCode)).joined
+    }
+
+    internal fun formatFiatThreshold(currencyCode: String): String =
+        fiatNumberFormat(fiatDecimals(currencyCode)).format(minimumFiatAmount(currencyCode))
+
+    private fun fiatNumberFormat(decimals: Int): NumberFormat =
+        NumberFormat.getNumberInstance(if (locale.language == "fa") locale else Locale.US).apply {
+            minimumFractionDigits = decimals
+            maximumFractionDigits = decimals
+        }
+
     fun compactSats(amount: Long): String = when {
+        locale.language == "fa" -> formatSats(amount)
         amount >= 1_000_000 -> "${amount / 1_000_000}M sat"
         amount >= 1_000 -> "${amount / 1_000}k sat"
         else -> formatSats(amount)
@@ -220,7 +260,7 @@ class AmountFormatter(
          * The decimal separator to *show* for a locale. The keypad labels its
          * decimal key with this; raw entry strings stay canonical.
          */
-        fun decimalSeparator(locale: Locale = Locale.getDefault()): String =
+        fun decimalSeparator(locale: Locale = BahaLocale.current): String =
             DecimalFormatSymbols.getInstance(locale).decimalSeparator.toString()
     }
 }
@@ -271,21 +311,19 @@ data class AmountParts(val value: String, val affix: Affix) {
 
     /**
      * Where the unit sits, and — because the two coincide throughout this app —
-     * what *kind* of unit it is. A prefix is always a symbol (`₿`, `$`) and a
-     * suffix is always a word (`sat`, `USD`), and the two want opposite
-     * typographic treatment: a symbol stays at full ink tucked tight to the
-     * digits, a word steps down in size, weight and ink.
+     * what *kind* of unit it is. A compact symbol (`₿`, `$`) sits tight against the digits. A word
+     * like `ریال` or `sat` uses a space and steps down in size, weight and ink.
      */
     sealed interface Affix {
         data object None : Affix
-        data class Prefix(val symbol: String) : Affix
+        data class Prefix(val symbol: String, val separator: String = "") : Affix
         data class Suffix(val word: String) : Affix
     }
 
     val joined: String
         get() = when (affix) {
             is Affix.None -> value
-            is Affix.Prefix -> affix.symbol + value
+            is Affix.Prefix -> affix.symbol + affix.separator + value
             is Affix.Suffix -> "$value ${affix.word}"
         }
 
@@ -296,7 +334,7 @@ data class AmountParts(val value: String, val affix: Affix) {
     val spoken: String
         get() = when (affix) {
             is Affix.None -> value
-            is Affix.Prefix -> if (affix.symbol == "₿") "$value sats" else "${affix.symbol}$value"
+            is Affix.Prefix -> if (affix.symbol == "₿") "$value sats" else joined
             is Affix.Suffix -> "$value ${affix.word}"
         }
 
@@ -326,7 +364,7 @@ data class AmountParts(val value: String, val affix: Affix) {
             }
             val lead = joined.takeWhile { !it.isDigit() }
             if (lead.isNotEmpty() && lead.any { it != '-' && it != '+' && it != ' ' }) {
-                return AmountParts(joined.removePrefix(lead), Affix.Prefix(lead))
+                return AmountParts(joined.removePrefix(lead), Affix.Prefix(lead.trimEnd(), lead.takeLastWhile { it == ' ' }))
             }
             return AmountParts(joined, Affix.None)
         }
@@ -341,12 +379,13 @@ fun AmountFormatter.displayText(
     currencyCode: String,
     useBitcoinSymbol: Boolean,
 ): AmountDisplayText {
-    val price = btcPrice?.takeIf { it > 0 }
-    val fiat = if (showFiat) fiatParts(amountSats, price, currencyCode) else null
+    val preferred = AmountDisplayPrimary.fromRaw(preferredPrimary)
+    val fiat = if (showFiat) {
+        fiatParts(amountSats, btcPrice, currencyCode, showZero = preferred == AmountDisplayPrimary.Fiat)
+    } else null
     val fiatText = fiat?.joined
     val sats = satsParts(amountSats, useBitcoinSymbol = useBitcoinSymbol)
     val satsText = sats.joined
-    val preferred = AmountDisplayPrimary.fromRaw(preferredPrimary)
     val effective = if (preferred == AmountDisplayPrimary.Fiat && fiatText == null) {
         AmountDisplayPrimary.Sats
     } else {
@@ -370,8 +409,7 @@ fun AmountFormatter.displayText(
 
 /**
  * Format an amount in its native mint unit; BTC-price conversion only applies
- * to sats. Positive sub-cent Bitcoin amounts use a "less than one cent" label
- * so a fiat preference never silently flips an individual transaction to sats.
+ * to sats. Currencies without extra precision use a less-than label for dust.
  */
 fun AmountFormatter.displayMintUnitAmount(
     amount: Long,
@@ -391,23 +429,26 @@ fun AmountFormatter.displayMintUnitAmount(
             currencyCode = currencyCode,
             useBitcoinSymbol = useBitcoinSymbol,
         )
+        if (display.effectivePrimary == AmountDisplayPrimary.Fiat || display.secondary != null) return display
+
         val price = btcPrice?.takeIf { it.isFinite() && it > 0 }
         val fiatValue = price?.let { amount.toDouble() / 100_000_000.0 * it }
-        if (!showFiat || amount <= 0 || fiatValue == null || fiatValue >= 0.01) {
+        if (!showFiat || amount <= 0 || fiatValue == null || fiatValue >= minimumFiatAmount(currencyCode)) {
             return display
         }
 
+        val threshold = formatFiatThreshold(currencyCode)
         val thresholdParts = when (val affix = currencyAffix(currencyCode)) {
             is AmountParts.Affix.Prefix -> AmountParts(
-                value = "0.01",
-                affix = AmountParts.Affix.Prefix("<${affix.symbol}"),
+                value = threshold,
+                affix = affix.copy(symbol = "<${affix.symbol}"),
             )
             is AmountParts.Affix.Suffix -> AmountParts(
-                value = "<0.01",
+                value = "<$threshold",
                 affix = affix,
             )
             AmountParts.Affix.None -> AmountParts(
-                value = "<0.01",
+                value = "<$threshold",
                 affix = AmountParts.Affix.None,
             )
         }
@@ -428,8 +469,33 @@ fun AmountFormatter.displayMintUnitAmount(
         }
     }
     return AmountDisplayText(
-        primary = CurrencyAmount(amount, CurrencyRegistry.currencyForMintUnit(unit)).formatted(),
+        primary = CurrencyAmount(amount, CurrencyRegistry.currencyForMintUnit(unit)).formatted(locale = if (BahaLocale.current.language == "fa") BahaLocale.current else Locale.US),
         secondary = null,
         effectivePrimary = AmountDisplayPrimary.Sats,
     )
+}
+
+/** Formats a fee for display while preserving the amount and its native unit for settlement. */
+internal fun AmountFormatter.formatDisplayFee(
+    amount: Long,
+    unit: String,
+    currencyCode: String?,
+    btcPrice: Double?,
+): String {
+    val display = displayMintUnitAmount(
+        amount = amount,
+        unit = unit,
+        preferredPrimary = if (currencyCode == null) AmountDisplayPrimary.Sats.rawValue else AmountDisplayPrimary.Fiat.rawValue,
+        showFiat = currencyCode != null,
+        btcPrice = btcPrice,
+        currencyCode = currencyCode.orEmpty(),
+        useBitcoinSymbol = true,
+    )
+    return if (currencyCode != null && CurrencyRegistry.isSatoshiUnit(unit) &&
+        display.effectivePrimary != AmountDisplayPrimary.Fiat
+    ) {
+        "—"
+    } else {
+        display.primary
+    }
 }

@@ -1,5 +1,8 @@
 package com.cashu.me.ui.home
 
+import com.cashu.me.Core.HomeBalanceCycle
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -65,7 +68,6 @@ import com.cashu.me.Core.AmountDisplayText
 import com.cashu.me.Core.AmountFormatter
 import com.cashu.me.Core.displayMintUnitAmount
 import com.cashu.me.Core.HomeBalance
-import com.cashu.me.Core.HomeBalanceCycle
 import com.cashu.me.Core.HomeBalanceStep
 import com.cashu.me.Core.Protocols.CurrencyAmount
 import com.cashu.me.Core.Protocols.CurrencyRegistry
@@ -74,7 +76,6 @@ import com.cashu.me.Core.SettingsManager
 import com.cashu.me.Core.TransactionDisplay
 import com.cashu.me.Core.WalletHaptic
 import com.cashu.me.Core.WalletManager
-import com.cashu.me.Core.displayText
 import com.cashu.me.Core.rememberWalletHaptics
 import com.cashu.me.Models.WalletTransaction
 import com.cashu.me.ui.components.BalanceDisplay
@@ -156,18 +157,18 @@ fun HomeScreen(
     val shownBalancesByUnit = shown?.balancesByUnit ?: walletState.balancesByUnit
     val shownSatBalance = shown?.satBalance ?: walletState.balance
     val balanceDisplay = remember(shownSatBalance, settings, priceState) {
-        formatter.displayText(
-            amountSats = shownSatBalance,
-            preferredPrimary = settings.homeBalancePrimary,
-            showFiat = settings.showFiatBalance && priceState.btcPrice > 0,
-            btcPrice = priceState.btcPrice,
+        formatter.displayMintUnitAmount(
+            amount = shownSatBalance,
+            unit = "sat",
+            preferredPrimary = settings.selectedBalancePrimary,
+            showFiat = settings.showFiatBalance && priceState.displayPrice(settings.bitcoinPriceCurrency) != null,
+            btcPrice = priceState.displayPrice(settings.bitcoinPriceCurrency),
             currencyCode = settings.bitcoinPriceCurrency,
             useBitcoinSymbol = settings.useBitcoinSymbol,
         )
     }
-    // Every step of the tap cycle (bitcoin → fiat → private) gets the same
-    // selection tick, fired here rather than from a state change so a price
-    // that drops out never buzzes.
+    // Only a deliberate tap changes balance privacy. The selected display
+    // currency determines the visible order independently of rate changes.
     val onBalanceCycle: (HomeBalanceStep) -> Unit = { next ->
         haptics.perform(WalletHaptic.Selection)
         settingsManager.applyHomeBalanceStep(next)
@@ -285,7 +286,7 @@ fun HomeScreen(
                         enter = fadeIn(),
                         exit = fadeOut(),
                     ) {
-                        SectionHeader(text = "Recent")
+                        SectionHeader(text = bahaString(R.string.ui_recent))
                     }
                 }
                 if (recentTransactions.isEmpty()) {
@@ -298,10 +299,10 @@ fun HomeScreen(
                             .coerceAtLeast(EMPTY_STATE_MIN_HEIGHT)
                         EmptyState(
                             icon = if (hasMints) Icons.Outlined.Inbox else Icons.Outlined.AccountBalance,
-                            title = if (hasMints) "No Activity Yet" else "Add a mint to get started",
-                            supporting = if (hasMints) "Your recent payments will show up here."
-                            else "Mints custody your ecash. Add one to begin.",
-                            actionLabel = if (!hasMints) "Add mint" else null,
+                            title = if (hasMints) bahaString(R.string.ui_no_activity_yet) else bahaString(R.string.ui_add_a_mint_to_get_started),
+                            supporting = if (hasMints) bahaString(R.string.ui_recent_payments_here)
+                            else bahaString(R.string.ui_add_mint_to_begin),
+                            actionLabel = if (!hasMints) bahaString(R.string.ui_add_mint) else null,
                             onAction = if (!hasMints) onAddMint else null,
                             // Fades out as a wallet's first row fades in.
                             modifier = Modifier.animateItem().height(emptyHeight),
@@ -317,9 +318,9 @@ fun HomeScreen(
                             val amountDisplay = formatter.displayMintUnitAmount(
                                 amount = tx.amount,
                                 unit = tx.unit,
-                                preferredPrimary = settings.homeBalancePrimary,
+                                preferredPrimary = settings.selectedBalancePrimary,
                                 showFiat = settings.showFiatBalance,
-                                btcPrice = priceState.btcPrice,
+                                btcPrice = priceState.displayPrice(settings.bitcoinPriceCurrency),
                                 currencyCode = settings.bitcoinPriceCurrency,
                                 useBitcoinSymbol = settings.useBitcoinSymbol,
                             )
@@ -351,7 +352,7 @@ fun HomeScreen(
                             // is one touch target (iOS: text + chevron in one Button).
                             GhostButton(
                                 context = TextButtonContext.Screen,
-                                text = "View all activity",
+                                text = bahaString(R.string.ui_view_all_activity),
                                 onClick = onOpenHistory,
                                 trailingIcon = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -406,7 +407,7 @@ private fun PinnedTop(
             IconButton(onClick = onOpenSettings) {
                 ToolbarIcon(
                     imageVector = Icons.Outlined.Settings,
-                    contentDescription = "Settings",
+                    contentDescription = bahaString(R.string.ui_settings),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -416,7 +417,7 @@ private fun PinnedTop(
             ) {
                 ToolbarIcon(
                     imageVector = Icons.Outlined.QrCodeScanner,
-                    contentDescription = "Scan QR",
+                    contentDescription = bahaString(R.string.ui_scan_qr),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -440,12 +441,8 @@ private fun PinnedTop(
  * switching mints never shoves Receive/Send / Recent up or down.
  *
  * Multi-unit (iOS MainWalletView.unitBalanceHero): swipeable pager, sat first
- * then held non-sat units. Sat keeps the ₿/fiat toggle + secondary/delta line;
- * non-sat pages show their own currency with no fiat conversion.
- *
- * Every page is tappable and advances [HomeBalanceCycle]: bitcoin → fiat →
- * private on the sat page, unit → private elsewhere. Private mode is one switch
- * for every page, so swiping while hidden stays hidden.
+ * then held non-sat units. The selected currency leads the sat page, while
+ * non-sat pages show their native unit. Every page toggles the same privacy switch.
  */
 @Composable
 private fun HomeBalanceHero(
@@ -581,28 +578,22 @@ private fun UnitBalancePage(
     statusMessage: String?,
     onCycle: (HomeBalanceStep) -> Unit,
 ) {
-    val isSat = unit.equals("sat", ignoreCase = true)
-    val current = HomeBalanceCycle.current(
-        isHidden = hidden,
-        effectivePrimary = amount.effectivePrimary,
-        isSatPage = isSat,
-    )
-    val next = HomeBalanceCycle.next(
-        after = current,
-        hasFiat = isSat && HomeBalanceCycle.hasFiat(amount),
-        isSatPage = isSat,
-    )
-    val phrase = HomeBalanceCycle.actionPhrase(
-        next = next,
-        fiatText = amount.secondary,
-        unitName = HomeBalanceCycle.unitName(unit),
-    )
+    val next = when {
+        !hidden -> HomeBalanceStep.Hidden
+        amount.effectivePrimary == AmountDisplayPrimary.Fiat -> HomeBalanceStep.Fiat
+        else -> HomeBalanceStep.Unit
+    }
+    val clickLabel = when {
+        !hidden -> bahaString(R.string.baha_hide_balance)
+        unit.equals("sat", ignoreCase = true) -> bahaString(R.string.baha_show_balance)
+        else -> bahaString(R.string.baha_show_balance_in, HomeBalanceCycle.unitName(unit))
+    }
     BalanceDisplay(
         amount = if (hidden) AmountFormatter.HiddenBalance else amount,
         receivedDelta = receivedDelta?.let { receivedDeltaText(it, unit, formatter, hidden) },
         statusMessage = statusMessage,
         onPrimaryClick = { onCycle(next) },
-        primaryClickLabel = phrase.replaceFirstChar { it.uppercase() },
+        primaryClickLabel = clickLabel,
         hidden = hidden,
         modifier = Modifier.fillMaxWidth(),
     )
@@ -617,7 +608,7 @@ private fun receivedDeltaText(
     if (hidden) {
         AmountFormatter.HiddenDelta
     } else if (unit.equals("sat", ignoreCase = true)) {
-        "+" + formatter.formatSats(amount, includeUnit = false)
+        "+" + formatter.formatWalletSats(amount, useBitcoinSymbol = true)
     } else {
         "+" + CurrencyAmount(
             amount,
@@ -646,12 +637,12 @@ internal fun ActionDuet(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PrimaryButton(
-            text = "Receive",
+            text = bahaString(R.string.ui_receive),
             onClick = onReceive,
             modifier = Modifier
                 .weight(1f)
                 .homeActionSemantics(
-                    label = "Receive",
+                    label = bahaString(R.string.ui_receive),
                     onClickLabel = HomeActionAccessibility.ReceiveClickLabel,
                     testTag = UiTestTags.WalletReceive,
                     enabled = receiveEnabled,
@@ -661,12 +652,12 @@ internal fun ActionDuet(
             colors = actionColors,
         )
         PrimaryButton(
-            text = "Send",
+            text = bahaString(R.string.ui_send),
             onClick = onSend,
             modifier = Modifier
                 .weight(1f)
                 .homeActionSemantics(
-                    label = "Send",
+                    label = bahaString(R.string.ui_send),
                     onClickLabel = HomeActionAccessibility.SendClickLabel,
                     testTag = UiTestTags.WalletSend,
                     enabled = sendEnabled,

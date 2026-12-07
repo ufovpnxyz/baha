@@ -1,5 +1,7 @@
 package com.cashu.me.ui.restore
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -35,6 +37,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -43,6 +46,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -515,7 +520,7 @@ private fun SeedWordProgressRail(entry: SeedPhraseEntry, onSelect: (Int) -> Unit
             // One element with custom actions: twelve 10dp ticks can never be
             // 48dp targets, so assistive navigation goes through the value.
             .semantics(mergeDescendants = true) {
-                contentDescription = "Seed word progress"
+                contentDescription = bahaString(R.string.ui_seed_word_progress)
                 stateDescription = "Word ${entry.index + 1} of ${SeedPhraseEntry.WORD_COUNT}"
                 customActions = jumpActions
             },
@@ -663,42 +668,44 @@ private fun SeedWordReviewGrid(words: List<String>, onSelect: (Int) -> Unit) {
     val wordWidth = with(density) {
         measure.measure("m".repeat(maxOf(8, words.maxOfOrNull { it.length } ?: 8)), wordStyle).size.width.toDp()
     }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val available = (maxWidth - CardPadding * 2).coerceAtLeast(1.dp)
-        val minimumWidth = indexWidth + CashuTheme.spacing.tight + wordWidth
-        val scale = (available / minimumWidth).coerceAtMost(1f)
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minimumWidth.coerceAtMost(available)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(UiTestTags.SeedWordReview)
-                .clip(RoundedCornerShape(CardRadius))
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                .padding(CardPadding),
-            horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.default),
-            verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.comfortable),
-        ) {
-            itemsIndexed(words) { index, word ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(index) }
-                        .semantics { contentDescription = "Word ${index + 1}, $word" },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.tight),
-                ) {
-                    Text(
-                        text = "%02d".format(index + 1),
-                        style = indexStyle.scaledBy(scale),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = word,
-                        style = wordStyle.scaledBy(scale),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val available = (maxWidth - CardPadding * 2).coerceAtLeast(1.dp)
+            val minimumWidth = indexWidth + CashuTheme.spacing.tight + wordWidth
+            val scale = (available / minimumWidth).coerceAtMost(1f)
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minimumWidth.coerceAtMost(available)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(UiTestTags.SeedWordReview)
+                    .clip(RoundedCornerShape(CardRadius))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .padding(CardPadding),
+                horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.default),
+                verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.comfortable),
+            ) {
+                itemsIndexed(words) { index, word ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(index) }
+                            .semantics { contentDescription = "Word ${index + 1}, $word" },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.tight),
+                    ) {
+                        Text(
+                            text = "%02d".format(index + 1),
+                            style = indexStyle.scaledBy(scale),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = word,
+                            style = wordStyle.scaledBy(scale),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 }
             }
         }

@@ -4,6 +4,7 @@ import com.cashu.me.Core.AmountDisplayPrimary
 import com.cashu.me.Core.BitcoinAmountEntry
 import com.cashu.me.Core.BitcoinAmountEntryContext
 import com.cashu.me.Core.UnitAmountEntry
+import com.cashu.me.Core.DollarCurrency
 
 internal typealias UnifiedSendEntryContext = BitcoinAmountEntryContext
 
@@ -20,8 +21,8 @@ internal enum class UnifiedSendAmountValidation {
  * quotes and payments always receive the converted sat value.
  */
 internal object UnifiedSendAmountEntry {
-    fun context(preferredPrimary: String, btcPrice: Double): UnifiedSendEntryContext =
-        BitcoinAmountEntry.context(preferredPrimary, btcPrice)
+    fun context(preferredPrimary: String, btcPrice: Double, fiatCurrency: String = DollarCurrency): UnifiedSendEntryContext =
+        BitcoinAmountEntry.context(preferredPrimary, btcPrice, fiatCurrency)
 
     fun amountSats(raw: String, context: UnifiedSendEntryContext): Long =
         BitcoinAmountEntry.amountSats(raw, context)
@@ -36,10 +37,10 @@ internal object UnifiedSendAmountEntry {
     fun maxRawForBalance(balanceSats: Long, context: UnifiedSendEntryContext): String {
         var raw = rawForSats(balanceSats, context)
         if (context.primary != AmountDisplayPrimary.Fiat) return raw
-        var cents = UnitAmountEntry.baseUnits(raw, FIAT_DECIMALS)
+        var cents = UnitAmountEntry.baseUnits(raw, context.fiatDecimals)
         while (cents > 0L && amountSats(raw, context) > balanceSats) {
             cents -= 1L
-            raw = UnitAmountEntry.entryString(cents, FIAT_DECIMALS)
+            raw = UnitAmountEntry.entryString(cents, context.fiatDecimals)
         }
         return raw
     }
@@ -57,5 +58,4 @@ internal object UnifiedSendAmountEntry {
             else -> UnifiedSendAmountValidation.Valid
         }
 
-    private const val FIAT_DECIMALS = 2
 }

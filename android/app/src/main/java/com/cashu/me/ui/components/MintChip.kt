@@ -1,5 +1,8 @@
 package com.cashu.me.ui.components
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -84,7 +87,7 @@ fun MintChip(
                         {
                             Icon(
                                 imageVector = Icons.Filled.Check,
-                                contentDescription = "Active",
+                                contentDescription = bahaString(R.string.ui_active),
                                 modifier = Modifier.size(CashuTheme.spacing.loose),
                             )
                         }
@@ -92,7 +95,7 @@ fun MintChip(
                 )
             }
             DropdownMenuItem(
-                text = { Text("Add mint") },
+                text = { Text(stringResource(R.string.ui_add_mint)) },
                 onClick = {
                     expanded = false
                     onManage()

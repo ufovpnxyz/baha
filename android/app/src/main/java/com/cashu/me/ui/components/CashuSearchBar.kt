@@ -1,5 +1,7 @@
 package com.cashu.me.ui.components
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -52,7 +54,7 @@ fun CashuSearchBar(
                 IconButton(onClick = { onValueChange("") }) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Clear search",
+                        contentDescription = bahaString(R.string.ui_clear_search),
                         modifier = Modifier.size(SearchIconSize),
                     )
                 }

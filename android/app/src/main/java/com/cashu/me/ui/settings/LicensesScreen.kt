@@ -1,5 +1,7 @@
 package com.cashu.me.ui.settings
 
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -40,15 +42,20 @@ fun LicensesScreen(onClose: () -> Unit) {
             .bufferedReader()
             .use { it.readText() }
     }
+    val oflVazirmatn = remember {
+        context.resources.openRawResource(R.raw.ofl_vazirmatn)
+            .bufferedReader()
+            .use { it.readText() }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Licenses", style = MaterialTheme.typography.titleMedium) },
+                title = { Text(stringResource(R.string.ui_licenses), style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         ToolbarIcon(
                             Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = bahaString(R.string.ui_back),
                         )
                     }
                 },
@@ -67,8 +74,7 @@ fun LicensesScreen(onClose: () -> Unit) {
         ) {
             SectionHeader("Geist")
             Text(
-                text = "Geist and Geist Mono set every surface of this wallet. " +
-                    "Copyright © 2023 Vercel, Inc.",
+                text = "Copyright © 2023 Vercel, Inc.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -77,6 +83,13 @@ fun LicensesScreen(onClose: () -> Unit) {
                 // The licence is a legal text, not prose the reader is being
                 // invited into: set it small, quiet, and monospaced so it is
                 // legible and unmistakably not app copy.
+                style = CashuTheme.type.monoCaption,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = CashuTheme.spacing.comfortable),
+            )
+            SectionHeader("Vazirmatn Round-Dots")
+            Text(
+                text = oflVazirmatn,
                 style = CashuTheme.type.monoCaption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = CashuTheme.spacing.comfortable),

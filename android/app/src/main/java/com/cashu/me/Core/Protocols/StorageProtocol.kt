@@ -120,6 +120,7 @@ object StorageKeys {
     const val priceCachedBTCDate = "price.cachedBTCDate"
 
     fun priceCachedBTC(currency: String) = "$priceCachedBTC.${currency.uppercase()}"
+    fun priceCachedSource(currency: String) = "price.cachedSource.${currency.uppercase()}"
     fun priceCachedBTCDate(currency: String) = "$priceCachedBTCDate.${currency.uppercase()}"
 
     const val secureWalletMnemonic = "wallet_mnemonic"

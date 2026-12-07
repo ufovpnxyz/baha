@@ -1,5 +1,8 @@
 package com.cashu.me.ui.mints
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.animateContentSize
@@ -130,7 +133,7 @@ fun MintDetailScreen(
                     IconButton(onClick = onClose) {
                         ToolbarIcon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = bahaString(R.string.ui_back),
                         )
                     }
                 },
@@ -189,15 +192,16 @@ fun MintDetailScreen(
             Column(modifier = Modifier.fillMaxWidth()) {
                 InspectorRow(
                     style = InspectorRowStyle.Standard,
-                    label = "Balance",
-                    value = "${mint.balance} sat",
+                    label = bahaString(R.string.ui_balance),
+                    monetaryValue = true,
+                    value = AmountFormatter().formatWalletSats(mint.balance, useBitcoinSymbol = true),
                     // iOS parity: the fiat conversion rides beneath the sat
                     // balance when the user enabled it — sats only, never the
                     // non-sat unit rows below.
                     secondaryValue = mintSatBalanceFiatSecondary(
                         balanceSats = mint.balance,
                         showFiat = settings.showFiatBalance,
-                        btcPrice = priceState.btcPrice,
+                        btcPrice = priceState.displayPrice(settings.bitcoinPriceCurrency) ?: 0.0,
                         currencyCode = settings.bitcoinPriceCurrency,
                     ),
                     leadingIcon = Icons.Outlined.CurrencyBitcoin,
@@ -227,7 +231,7 @@ fun MintDetailScreen(
             val shortDesc = info.description
             val longDesc = info.descriptionLong
             if (!shortDesc.isNullOrBlank() || !longDesc.isNullOrBlank()) {
-                SectionHeader("About")
+                SectionHeader(stringResource(R.string.ui_about))
                 var aboutExpanded by remember(mint.url) { mutableStateOf(false) }
                 var aboutOverflows by remember(mint.url) { mutableStateOf(false) }
                 Column(
@@ -257,7 +261,7 @@ fun MintDetailScreen(
                         if (aboutOverflows) {
                             GhostButton(
                                 context = TextButtonContext.Compact,
-                                text = if (aboutExpanded) "Show less" else "Read more",
+                                text = if (aboutExpanded) bahaString(R.string.ui_show_less) else bahaString(R.string.ui_read_more),
                                 onClick = { aboutExpanded = !aboutExpanded },
                                 modifier = Modifier.padding(horizontal = CashuTheme.spacing.default),
                             )
@@ -268,7 +272,7 @@ fun MintDetailScreen(
 
             val motd = info.motd
             if (!motd.isNullOrBlank()) {
-                SectionHeader("Message from the mint")
+                SectionHeader(stringResource(R.string.ui_message_from_the_mint))
                 Text(
                     text = motd,
                     style = MaterialTheme.typography.bodyMedium,
@@ -280,7 +284,7 @@ fun MintDetailScreen(
             // Capabilities + Technical details come only from the live fetch, so
             // gate on it (iOS gates on `cdkInfo.nuts`).
             liveInfo?.let { live ->
-                SectionHeader("Capabilities")
+                SectionHeader(stringResource(R.string.ui_capabilities))
                 val locks = buildList {
                     if (live.nutSupport.p2pk) add("P2PK")
                     if (live.nutSupport.htlc) add("HTLC")
@@ -319,12 +323,12 @@ fun MintDetailScreen(
             val receiveMethods = liveInfo?.supportedMintMethods ?: mint.effectiveMintMethods
             val sendMethods = liveInfo?.supportedMeltMethods ?: mint.effectiveMeltMethods
             if (receiveMethods.isNotEmpty() || sendMethods.isNotEmpty()) {
-                SectionHeader("Payment methods")
+                SectionHeader(stringResource(R.string.ui_payment_methods))
                 Column(modifier = Modifier.fillMaxWidth()) {
                     if (receiveMethods.isNotEmpty()) {
                         InspectorRow(
                             style = InspectorRowStyle.Standard,
-                            label = "Receive",
+                            label = bahaString(R.string.ui_receive),
                             value = receiveMethods.joinToString(" · ") { it.displayName },
                             leadingIcon = Icons.Outlined.ArrowDownward,
                         )
@@ -332,7 +336,7 @@ fun MintDetailScreen(
                     if (sendMethods.isNotEmpty()) {
                         InspectorRow(
                             style = InspectorRowStyle.Standard,
-                            label = "Send",
+                            label = bahaString(R.string.ui_send),
                             value = sendMethods.joinToString(" · ") { it.displayName },
                             leadingIcon = Icons.Outlined.ArrowUpward,
                         )
@@ -349,7 +353,7 @@ fun MintDetailScreen(
                 .filter { it.info.isNotBlank() }
                 .map { contact -> contact to mintContactLink(contact.method, contact.info) }
             if (contactRows.isNotEmpty()) {
-                SectionHeader("Contact")
+                SectionHeader(stringResource(R.string.ui_contact))
                 Column(modifier = Modifier.fillMaxWidth()) {
                     contactRows.forEachIndexed { index, (contact, link) ->
                         InspectorRow(
@@ -369,26 +373,26 @@ fun MintDetailScreen(
             // row rather than a placeholder or a dead link.
             val tosUrl = safeExternalHttpUrl(liveInfo?.tosUrl)
             val software = liveInfo?.software
-            SectionHeader("Details")
+            SectionHeader(stringResource(R.string.ui_details))
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (software != null) {
                     InspectorRow(
                         style = InspectorRowStyle.Standard,
-                        label = "Software",
+                        label = bahaString(R.string.ui_software),
                         value = "${software.name} ${software.version}",
                         leadingIcon = Icons.Outlined.Inventory2,
                     )
                 }
                 InspectorRow(
                     style = InspectorRowStyle.Standard,
-                    label = "Units",
+                    label = bahaString(R.string.ui_units),
                     value = mint.units.joinToString(", ").ifBlank { "sat" },
                     leadingIcon = Icons.Outlined.Straighten,
                 )
                 if (tosUrl != null) {
                     InspectorRow(
                         style = InspectorRowStyle.Standard,
-                        label = "Terms of Service",
+                        label = bahaString(R.string.ui_terms_of_service),
                         value = externalUrlHost(tosUrl) ?: tosUrl,
                         leadingIcon = Icons.Outlined.Description,
                         onClick = { context.openInBrowser(tosUrl) },
@@ -400,7 +404,7 @@ fun MintDetailScreen(
             // Provenance (iOS `footerNote`): descriptions, contacts, software,
             // and terms above are the mint's own claims, not wallet-verified.
             Text(
-                text = "Information reported by the mint.",
+                text = bahaString(R.string.ui_information_reported_by_the_mint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = CashuTheme.spacing.comfortable),
@@ -426,7 +430,7 @@ fun MintDetailScreen(
                     // and a failure renders inline without flipping the
                     // apparent default (the pill/header only follow walletState).
                     PrimaryButton(
-                        text = "Set as Default",
+                        text = bahaString(R.string.ui_set_as_default),
                         loading = settingDefault,
                         onClick = {
                             if (settingDefault) return@PrimaryButton
@@ -443,7 +447,7 @@ fun MintDetailScreen(
                 }
                 DestructiveTextButton(
                     context = TextButtonContext.Screen,
-                    text = "Remove mint",
+                    text = bahaString(R.string.ui_remove_mint),
                     onClick = { confirmingRemove = true },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !removingMint,
@@ -455,14 +459,14 @@ fun MintDetailScreen(
 
     if (confirmingRemove) {
         ActionConfirmationSheet(
-            title = "Remove mint?",
+            title = bahaString(R.string.ui_remove_mint_2),
             message = mintRemovalConfirmationMessage(
                 mintName = mint?.name ?: "this mint",
                 hasUnfinishedTransfer = remember(mint?.url) {
                     mint?.let { walletManager.hasUnfinishedMintTransfer(it.url) } == true
                 },
             ),
-            actionLabel = "Remove",
+            actionLabel = bahaString(R.string.ui_remove),
             destructive = true,
             onConfirm = {
                 confirmingRemove = false
@@ -515,7 +519,7 @@ private fun HeaderBlock(mint: MintInfo, isActive: Boolean) {
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Check,
-                        contentDescription = "Active",
+                        contentDescription = bahaString(R.string.ui_active),
                         tint = CashuTheme.colors.onReceivedContainer,
                         modifier = Modifier.size(CashuTheme.spacing.default),
                     )
@@ -533,7 +537,7 @@ private fun HeaderBlock(mint: MintInfo, isActive: Boolean) {
         CopyUrlChip(url = mint.url)
         if (isActive) {
             Text(
-                text = "Default mint",
+                text = bahaString(R.string.ui_default_mint),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
@@ -561,7 +565,7 @@ private fun CopyUrlChip(url: String) {
             .clip(CircleShape)
             .clickable {
                 clipboard.setText(AnnotatedString(url))
-                confirmationToastController?.show("Copied mint URL")
+                confirmationToastController?.show(bahaString(R.string.ui_copied_mint_url))
             }
             .padding(
                 horizontal = CashuTheme.spacing.snug,
@@ -578,7 +582,7 @@ private fun CopyUrlChip(url: String) {
         )
         Icon(
             imageVector = Icons.Outlined.ContentCopy,
-            contentDescription = "Copy URL",
+            contentDescription = bahaString(R.string.ui_copy_url),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(COPY_ROW_ICON_SIZE),
         )
@@ -596,11 +600,11 @@ private fun EmptyMintFallback(padding: PaddingValues, onClose: () -> Unit) {
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = "Mint not found",
+            text = bahaString(R.string.ui_mint_not_found),
             style = MaterialTheme.typography.titleMedium,
         )
         Spacer(Modifier.height(CashuTheme.spacing.comfortable))
-        GhostButton(context = TextButtonContext.Screen, text = "Back to mints", onClick = onClose)
+        GhostButton(context = TextButtonContext.Screen, text = bahaString(R.string.ui_back_to_mints), onClick = onClose)
     }
 }
 
@@ -631,14 +635,14 @@ private fun TechnicalDetails(nut: NutSupport) {
                 ),
         ) {
             Text(
-                text = "Technical details",
+                text = bahaString(R.string.ui_technical_details),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.weight(1f))
             Icon(
                 imageVector = Icons.Outlined.KeyboardArrowDown,
-                contentDescription = if (expanded) "Collapse" else "Expand",
+                contentDescription = if (expanded) bahaString(R.string.ui_collapse) else bahaString(R.string.ui_expand),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .size(20.dp)
@@ -647,7 +651,7 @@ private fun TechnicalDetails(nut: NutSupport) {
         }
         if (expanded) {
             Column(modifier = Modifier.padding(bottom = CashuTheme.spacing.snug)) {
-                NutRow("NUT-04", "Mint", true)
+                NutRow("NUT-04", bahaString(R.string.ui_mint), true)
                 NutRow("NUT-05", "Melt", true)
                 NutRow("NUT-07", "Token state check", nut.tokenStateCheck)
                 NutRow("NUT-08", "Lightning fee return", nut.lightningFeeReturn)
@@ -689,7 +693,7 @@ private fun NutRow(code: String, label: String, supported: Boolean) {
         Spacer(Modifier.weight(1f))
         Icon(
             imageVector = if (supported) Icons.Outlined.Check else Icons.Outlined.Remove,
-            contentDescription = if (supported) "Supported" else "Not supported",
+            contentDescription = if (supported) bahaString(R.string.ui_supported) else bahaString(R.string.ui_not_supported),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(16.dp),
         )

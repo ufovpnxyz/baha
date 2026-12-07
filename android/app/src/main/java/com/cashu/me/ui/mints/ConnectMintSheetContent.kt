@@ -1,5 +1,7 @@
 package com.cashu.me.ui.mints
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -164,13 +166,13 @@ fun ConnectMintSheetContent(
             title = when (step) {
                 ConnectMintStep.Picker -> context.pickerTitle
                 // The pushed step is titled after the link that opened it.
-                ConnectMintStep.AddCustom -> "Add by URL"
-                ConnectMintStep.Discover -> "Discover mints"
+                ConnectMintStep.AddCustom -> bahaString(R.string.ui_add_by_url)
+                ConnectMintStep.Discover -> bahaString(R.string.ui_discover_mints)
             },
             navigationIcon = Icons.AutoMirrored.Outlined.ArrowBack.takeIf {
                 step != ConnectMintStep.Picker
             },
-            navigationContentDescription = "Back",
+            navigationContentDescription = bahaString(R.string.ui_back),
             onNavigationClick = ::goBack.takeIf { step != ConnectMintStep.Picker },
         )
 
@@ -271,7 +273,7 @@ internal fun SuggestedMintsFace(
             SectionHeader(
                 // Not "Suggested": the disclaimer two lines up says this wallet
                 // isn't affiliated with any mint, and suggesting implies it is.
-                text = "Known mints",
+                text = bahaString(R.string.ui_known_mints),
                 contentPadding = PaddingValues(bottom = CashuTheme.spacing.snug),
             )
             suggested.forEachIndexed { index, mint ->
@@ -295,7 +297,7 @@ internal fun SuggestedMintsFace(
                 // Verb + object, matching "Discover mints" beside it. "Custom" is
                 // an implementation label, and "URL" is already said by the step
                 // it opens.
-                text = "Add by URL",
+                text = bahaString(R.string.ui_add_by_url),
                 onClick = onAddCustom,
                 leadingIcon = Icons.Outlined.Add,
                 modifier = Modifier
@@ -307,7 +309,7 @@ internal fun SuggestedMintsFace(
             if (discoveryAvailable) {
                 GhostButton(
                     context = TextButtonContext.Screen,
-                    text = "Discover mints",
+                    text = bahaString(R.string.ui_discover_mints),
                     onClick = onDiscover,
                     leadingIcon = Icons.Outlined.Search,
                     modifier = Modifier

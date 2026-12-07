@@ -1,5 +1,7 @@
 package com.cashu.me.ui.components
 
+import com.cashu.me.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -111,11 +113,11 @@ internal fun ActionConfirmationContent(
             if (maxWidth < 320.dp || fontScale >= 1.3f) {
                 Column(verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.snug)) {
                     PrimaryButton(actionLabel, onConfirm, actionModifier, enabled = enabled, colors = colors)
-                    SecondaryButton("Cancel", onDismiss)
+                    SecondaryButton(stringResource(R.string.ui_cancel), onDismiss)
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.snug)) {
-                    SecondaryButton("Cancel", onDismiss, Modifier.weight(1f))
+                    SecondaryButton(stringResource(R.string.ui_cancel), onDismiss, Modifier.weight(1f))
                     PrimaryButton(actionLabel, onConfirm, actionModifier.weight(1f), enabled = enabled, colors = colors)
                 }
             }

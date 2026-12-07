@@ -36,8 +36,9 @@ class MintSatBalanceFiatSecondaryTest {
     }
 
     @Test
-    fun subCentConversionHidesTheCaption() {
-        assertNull(
+    fun subCentConversionShowsTheCaptionWithExtraPrecision() {
+        assertEquals(
+            "$0.0005",
             mintSatBalanceFiatSecondary(
                 balanceSats = 1,
                 showFiat = true,

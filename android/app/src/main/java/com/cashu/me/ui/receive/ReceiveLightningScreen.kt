@@ -1,5 +1,11 @@
 package com.cashu.me.ui.receive
 
+import com.cashu.me.ui.components.LocalWalletAmountDisplay
+import com.cashu.me.Core.localizedDigits
+import com.cashu.me.ui.components.walletUiLabel
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
@@ -78,8 +84,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import java.text.DateFormat
-import java.util.Date
+import com.cashu.me.Core.WalletDateFormat
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
@@ -301,7 +306,8 @@ fun ReceiveLightningScreen(
         quoteUnit = effectiveUnit,
         mintUnitDecimals = currency.decimals,
         preferredPrimary = settings.amountDisplayPrimary,
-        btcPrice = priceState.btcPrice,
+        btcPrice = priceState.entryPrice(settings.bitcoinPriceCurrency) ?: 0.0,
+        fiatCurrency = settings.bitcoinPriceCurrency,
     )
     var previousAmountEntryContext by remember { mutableStateOf(amountEntryContext) }
     val amountValidation = ReceiveAmountEntry.validation(amount, amountEntryContext)
@@ -360,11 +366,11 @@ fun ReceiveLightningScreen(
                 amountless = false,
             )
         if (!amountless && requestMethod.requiresMintAmount && explicit == null) {
-            errorText = "Enter an amount."
+            errorText = bahaString(R.string.ui_enter_amount)
             return
         }
         if (activeMint == null) {
-            errorText = "Add a mint first."
+            errorText = bahaString(R.string.ui_add_mint_first)
             return
         }
         // After validation, amountless rails mint with a null amount; everything
@@ -493,7 +499,8 @@ fun ReceiveLightningScreen(
                 quoteUnit = quoteUnit,
                 mintUnitDecimals = decimals,
                 preferredPrimary = settings.amountDisplayPrimary,
-                btcPrice = priceState.btcPrice,
+                btcPrice = priceState.entryPrice(settings.bitcoinPriceCurrency) ?: 0.0,
+                fiatCurrency = settings.bitcoinPriceCurrency,
             )
             amount = ReceiveAmountEntry.rawForBaseUnits(nextAmount, nextContext)
             createMintRequest(
@@ -598,9 +605,8 @@ fun ReceiveLightningScreen(
                     ?: refreshed?.amount
                     ?: refreshed?.amountIssued?.takeIf { it > 0 }
                 successInfo = ReceiveSuccessInfo(
-                    amountLabel = paidAmount?.let {
-                        formatter.formatWalletSats(it, settings.useBitcoinSymbol)
-                    },
+                    amount = paidAmount,
+                    unit = "sat",
                     mintName = walletState.mints.firstOrNull { it.url == refreshed?.mintUrl }?.name
                         ?: walletState.activeMint?.name,
                     method = refreshed?.paymentMethod ?: PaymentMethodKind.Onchain,
@@ -634,11 +640,12 @@ fun ReceiveLightningScreen(
             SheetHeader(
                 title = receiveRequestHeaderTitle(terminal.method),
                 navigationIcon = Icons.Outlined.Close,
-                navigationContentDescription = "Close",
+                navigationContentDescription = bahaString(R.string.ui_close),
                 onNavigationClick = onClose,
             )
             ReceiveSuccessTerminal(
                 info = terminal,
+                useBitcoinSymbol = settings.useBitcoinSymbol,
                 onDone = {
                     if (terminal.method == PaymentMethodKind.Bolt12) {
                         successInfo = null
@@ -657,7 +664,7 @@ fun ReceiveLightningScreen(
         ) {
         SheetHeader(
             title = when (val current = face) {
-                ReceiveLnFace.Input -> "Receive"
+                ReceiveLnFace.Input -> bahaString(R.string.ui_receive)
                 is ReceiveLnFace.Display -> receiveRequestHeaderTitle(current.quote.paymentMethod)
                 is ReceiveLnFace.Failure -> receiveRequestHeaderTitle(current.retry.method)
             },
@@ -669,9 +676,9 @@ fun ReceiveLightningScreen(
                 is ReceiveLnFace.Failure -> Icons.Outlined.Close
             },
             navigationContentDescription = when (face) {
-                ReceiveLnFace.Input -> "Close"
-                is ReceiveLnFace.Display -> "Close"
-                is ReceiveLnFace.Failure -> "Close"
+                ReceiveLnFace.Input -> bahaString(R.string.ui_close)
+                is ReceiveLnFace.Display -> bahaString(R.string.ui_close)
+                is ReceiveLnFace.Failure -> bahaString(R.string.ui_close)
             },
             onNavigationClick = when (face) {
                 ReceiveLnFace.Input -> onClose
@@ -691,7 +698,7 @@ fun ReceiveLightningScreen(
                         // mirrors BOLT12 with a fresh deposit address.
                         val isOnchainMenu = menuMethod == PaymentMethodKind.Onchain
                         IconButton(onClick = { displayActionsOpen = true }) {
-                            ToolbarIcon(Icons.Filled.MoreVert, contentDescription = "More options")
+                            ToolbarIcon(Icons.Filled.MoreVert, contentDescription = bahaString(R.string.ui_more_options))
                         }
                         DropdownMenu(
                             expanded = displayActionsOpen,
@@ -699,7 +706,7 @@ fun ReceiveLightningScreen(
                             shape = MaterialTheme.shapes.large,
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Share") },
+                                text = { Text(stringResource(R.string.ui_share)) },
                                 leadingIcon = {
                                     Icon(Icons.Outlined.IosShare, contentDescription = null)
                                 },
@@ -715,9 +722,9 @@ fun ReceiveLightningScreen(
                                 text = {
                                     Text(
                                         when {
-                                            creating -> "Creating…"
-                                            isOnchainMenu -> "New address"
-                                            else -> "New reusable invoice"
+                                            creating -> bahaString(R.string.ui_creating)
+                                            isOnchainMenu -> bahaString(R.string.ui_new_address)
+                                            else -> bahaString(R.string.ui_new_reusable_invoice)
                                         },
                                     )
                                 },
@@ -742,7 +749,7 @@ fun ReceiveLightningScreen(
                         IconButton(onClick = {
                             context.shareText(current.quote.request, subject = "Payment request")
                         }) {
-                            ToolbarIcon(Icons.Outlined.IosShare, contentDescription = "Share")
+                            ToolbarIcon(Icons.Outlined.IosShare, contentDescription = bahaString(R.string.ui_share))
                         }
                     }
                 } else if (current is ReceiveLnFace.Input) {
@@ -754,7 +761,7 @@ fun ReceiveLightningScreen(
                             // (iOS .contentTransition(.symbolEffect(.replace))).
                             IconSwap(
                                 icon = method.menuIcon,
-                                contentDescription = "Receive method: ${method.friendlyTitle}, ${method.friendlyDescriptor}",
+                                contentDescription = bahaString(R.string.ui_receive_method_description, walletUiLabel(method.friendlyTitle), walletUiLabel(method.friendlyDescriptor)),
                                 iconSize = CashuTheme.iconSizes.toolbar,
                             )
                         }
@@ -1016,15 +1023,8 @@ fun ReceiveLightningScreen(
                                 ) {
                                     face = ReceiveLnFace.Display(settledQuote)
                                     successInfo = ReceiveSuccessInfo(
-                                        amountLabel = receivedAmount?.let {
-                                            if (settledQuote.unit.equals("sat", ignoreCase = true)) {
-                                                formatter.formatWalletSats(it, settings.useBitcoinSymbol)
-                                            } else {
-                                                CurrencyAmount(
-                                                    it, CurrencyRegistry.currencyForMintUnit(settledQuote.unit),
-                                                ).formatted()
-                                            }
-                                        },
+                                        amount = receivedAmount,
+                                        unit = settledQuote.unit,
                                         mintName = walletState.mints.firstOrNull {
                                             it.url == settledQuote.mintUrl
                                         }?.name ?: settledQuote.mintUrl,
@@ -1159,9 +1159,9 @@ fun ReceiveLightningScreen(
                             null
                         },
                         explorerLabel = if (observation == null) {
-                            "View address in block explorer"
+                            bahaString(R.string.ui_view_address_in_explorer)
                         } else {
-                            "View transaction in block explorer"
+                            bahaString(R.string.ui_view_transaction_in_explorer)
                         },
                         onCopy = { clipboard.setText(AnnotatedString(liveQuote.request)) },
                         onRetryPendingMint = { reconcileDisplayedQuote(force = true) },
@@ -1191,7 +1191,7 @@ fun ReceiveLightningScreen(
                     phase = PaymentStatusPhase.Failure,
                     title = current.title,
                     detail = current.detail,
-                    doneLabel = "Try Again",
+                    doneLabel = bahaString(R.string.ui_try_again_title),
                     onDone = {
                         val retry = current.retry
                         face = ReceiveLnFace.Input
@@ -1261,7 +1261,8 @@ fun ReceiveLightningScreen(
             quoteUnit = quoteUnit,
             mintUnitDecimals = quoteCurrency.decimals,
             preferredPrimary = settings.amountDisplayPrimary,
-            btcPrice = priceState.btcPrice,
+            btcPrice = priceState.entryPrice(settings.bitcoinPriceCurrency) ?: 0.0,
+            fiatCurrency = settings.bitcoinPriceCurrency,
         )
         ReusableAmountEditSheet(
             initialAmount = displayQuote.amount.takeUnless { displayQuote.isAmountless },
@@ -1368,13 +1369,13 @@ internal fun InputFace(
             ) {
                 Icon(Icons.Outlined.QrCode, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.size(8.dp))
-                Text("Lightning Address", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.ui_lightning_address), style = MaterialTheme.typography.bodyLarge)
             }
         }
         Spacer(Modifier.weight(1f))
         if (selectedMethod == PaymentMethodKind.Onchain) {
             Text(
-                text = "ON-CHAIN",
+                text = bahaString(R.string.ui_on_chain),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -1436,7 +1437,7 @@ internal fun InputFace(
             amount = amount,
             onAmountChange = onAmountChange,
             decimals = decimals,
-            buttonText = if (creating) "Creating…" else selectedMethod.createActionTitle,
+            buttonText = if (creating) bahaString(R.string.ui_creating) else walletUiLabel(selectedMethod.createActionTitle),
             onButtonClick = onCreate,
             buttonEnabled = !creating && (!selectedMethod.requiresMintAmount || amountValid),
             buttonLoading = creating,
@@ -1510,9 +1511,9 @@ private fun DisplayFace(
                     shareSubject = "Payment request",
                     staticOnly = true,
                     confirmationMessage = if (quote.paymentMethod == PaymentMethodKind.Onchain) {
-                        "Copied Bitcoin address"
+                        bahaString(R.string.ui_copied_bitcoin_address)
                     } else {
-                        "Copied payment request"
+                        bahaString(R.string.ui_copied_payment_request)
                     },
                 )
             },
@@ -1539,7 +1540,7 @@ private fun DisplayFace(
                         onRetry = onRetryPendingMint,
                     )
                 } else if (isExpired) {
-                    InlineNotice(text = "Expired", severity = NoticeSeverity.Error, centered = true)
+                    InlineNotice(text = bahaString(R.string.ui_expired), severity = NoticeSeverity.Error, centered = true)
                 }
             }
             errorText?.let { InlineNotice(text = it, severity = NoticeSeverity.Error) }
@@ -1556,23 +1557,23 @@ private fun DisplayFace(
                     // The address as text, in the standard 8…6 cut, so it can be
                     // checked against the sender's screen; tapping copies it.
                     InspectorRow(
-                        label = "Address",
+                        label = bahaString(R.string.ui_address),
                         value = TransactionDisplay.middleTruncated(quote.request),
                         valueMonospaced = true,
                         onClick = {
                             haptics.perform(WalletHaptic.Success)
                             onCopy()
-                            confirmationToastController?.show("Copied Bitcoin address")
+                            confirmationToastController?.show(bahaString(R.string.ui_copied_bitcoin_address))
                         },
                         trailingIcon = Icons.Outlined.ContentCopy,
                     )
                 }
                 if (mintName != null) {
-                    InspectorRow(label = "Mint", value = mintName)
+                    InspectorRow(label = bahaString(R.string.ui_mint), value = mintName)
                 }
                 if (isReusable && onEditReusableDescription != null) {
                     InspectorRow(
-                        label = "Description",
+                        label = bahaString(R.string.ui_description),
                         value = descriptionLabel ?: "None",
                         editable = true,
                         onClick = onEditReusableDescription,
@@ -1582,26 +1583,27 @@ private fun DisplayFace(
                 }
                 if (isReusable) {
                     InspectorRow(
-                        label = "Amount",
-                        value = amountLabel ?: "Any",
+                        monetaryValue = true,
+                        label = bahaString(R.string.ui_amount),
+                        value = amountLabel ?: bahaString(R.string.ui_any_request_amount),
                         valueMonospaced = amountLabel != null,
                         editable = onEditReusableAmount != null,
                         onClick = onEditReusableAmount,
                     )
                     if (receivedAmountLabel != null) {
-                        InspectorRow(label = "Total received", value = receivedAmountLabel,
+                        InspectorRow(monetaryValue = true, label = bahaString(R.string.ui_total_received), value = receivedAmountLabel,
                             valueMonospaced = true)
                     }
                 }
                 if (createdAtEpochMillis != null) {
-                    InspectorRow(label = "Created", value = formatReusableCreatedAt(createdAtEpochMillis))
+                    InspectorRow(label = bahaString(R.string.ui_created), value = formatReusableCreatedAt(createdAtEpochMillis))
                 }
                 if (onOpenExplorer != null) {
                     ExplorerLinkRow(label = explorerLabel, onClick = onOpenExplorer)
                 }
                 if (onDetails != null) {
                     com.cashu.me.ui.components.DisclosureRow(
-                        label = "Details",
+                        label = bahaString(R.string.ui_details),
                         onClick = onDetails,
                         modifier = Modifier.paymentDetailWidth().testTag(UiTestTags.HistoryTransactionDetails),
                     )
@@ -1620,9 +1622,9 @@ private fun DisplayFace(
                     onCopy()
                     confirmationToastController?.show(
                         if (quote.paymentMethod == PaymentMethodKind.Onchain) {
-                            "Copied Bitcoin address"
+                            bahaString(R.string.ui_copied_bitcoin_address)
                         } else {
-                            "Copied payment request"
+                            bahaString(R.string.ui_copied_payment_request)
                         },
                     )
                 },
@@ -1665,7 +1667,7 @@ internal fun GeneratedInvoiceAmount(
             primaryAccessibilityPrefix = when (paymentMethod) {
                 PaymentMethodKind.Bolt11 -> "Invoice amount"
                 PaymentMethodKind.Bolt12 -> "Offer amount"
-                PaymentMethodKind.Onchain -> "Amount"
+                PaymentMethodKind.Onchain -> bahaString(R.string.ui_amount)
             },
         )
     } else {
@@ -1707,7 +1709,7 @@ private fun MintQuoteSettlementStatus(
         when (current) {
             MintQuoteSettlementState.Waiting -> Unit
             MintQuoteSettlementState.PaymentDetected -> Text(
-                text = "Adding to wallet…",
+                text = bahaString(R.string.ui_adding_to_wallet),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1720,13 +1722,13 @@ private fun MintQuoteSettlementStatus(
                     strokeWidth = 2.dp,
                 )
                 Text(
-                    text = "Adding to wallet…",
+                    text = bahaString(R.string.ui_adding_to_wallet),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             MintQuoteSettlementState.RetryScheduled -> Text(
-                text = "Payment received · retrying",
+                text = bahaString(R.string.ui_payment_received_retrying),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1734,13 +1736,13 @@ private fun MintQuoteSettlementStatus(
             // trailing glyph the on-chain Status row uses (iOS parity). Compose
             // widens a small target's touch area to 48dp without moving layout.
             MintQuoteSettlementState.NeedsAttention -> Text(
-                text = withRetryGlyph("Payment received · not added yet", retry = true),
+                text = withRetryGlyph(bahaString(R.string.ui_payment_received_not_added_yet), retry = true),
                 inlineContent = retryGlyphInline(),
                 modifier = Modifier.clearAndSetSemantics {
                     contentDescription =
-                        "Payment received, not added to your wallet yet. It's safe and we'll keep trying."
+                        bahaString(R.string.ui_payment_received_not_added_to_your_wallet_yet_it_s_safe_and_we_ll)
                     role = Role.Button
-                    onClick(label = "Retry now") { onRetry(); true }
+                    onClick(label = bahaString(R.string.ui_retry_now_2)) { onRetry(); true }
                 }.clickable(onClick = onRetry),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1757,7 +1759,7 @@ private fun MintQuoteSettlementStatus(
                     modifier = Modifier.size(CashuTheme.spacing.loose),
                 )
                 Text(
-                    text = "Ready for another payment",
+                    text = bahaString(R.string.ui_ready_for_another_payment),
                     style = MaterialTheme.typography.titleMedium,
                     color = CashuTheme.colors.onReceivedContainer,
                 )
@@ -1796,7 +1798,7 @@ internal fun OnchainDepositStatusRow(
                 liveRegion = LiveRegionMode.Polite
                 if (retry != null) {
                     role = Role.Button
-                    onClick(label = "Retry now") { retry(); true }
+                    onClick(label = bahaString(R.string.ui_retry_now_2)) { retry(); true }
                 }
             }
             .then(if (retry != null) Modifier.clickable(onClick = retry) else Modifier)
@@ -1804,7 +1806,7 @@ internal fun OnchainDepositStatusRow(
         verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.snug, Alignment.CenterVertically),
     ) {
         val label: @Composable () -> Unit = {
-            Text("Status", style = rowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.ui_status), style = rowStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val statusValue: @Composable (Modifier) -> Unit = { modifier ->
             Crossfade(
@@ -1869,7 +1871,7 @@ private fun retryGlyphInline(): Map<String, InlineTextContent> {
 }
 
 private fun formatReusableCreatedAt(epochMillis: Long): String =
-    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(epochMillis))
+    WalletDateFormat.dateTime(epochMillis)
 
 /** Amount-only edit sheet for a reusable BOLT12 offer (iOS
  *  `CashuRequestAmountPickerSheet` parity). Empty pad → "Any". */
@@ -1909,9 +1911,9 @@ private fun ReusableAmountEditSheet(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             SheetHeader(
-                title = "Amount",
+                title = bahaString(R.string.ui_amount),
                 navigationIcon = Icons.Outlined.Close,
-                navigationContentDescription = "Close",
+                navigationContentDescription = bahaString(R.string.ui_close),
                 onNavigationClick = onDismiss,
             )
             Spacer(Modifier.weight(1f))
@@ -1984,13 +1986,13 @@ internal fun ReusableDescriptionEditSheet(
                     .padding(bottom = CashuTheme.spacing.comfortable),
             ) {
                 SheetHeader(
-                    title = "Description",
+                    title = bahaString(R.string.ui_description),
                     navigationIcon = Icons.Outlined.Close,
-                    navigationContentDescription = "Close",
+                    navigationContentDescription = bahaString(R.string.ui_close),
                     onNavigationClick = onDismiss,
                 )
                 Text(
-                    text = "Add a note for anyone paying this invoice.",
+                    text = bahaString(R.string.ui_add_a_note_for_anyone_paying_this_invoice),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = CashuTheme.spacing.comfortable),
@@ -1998,8 +2000,8 @@ internal fun ReusableDescriptionEditSheet(
                 CashuTextField(
                     value = description,
                     onValueChange = { description = it.take(MAX_OFFER_DESCRIPTION_LENGTH) },
-                    label = "Description",
-                    placeholder = "e.g. Coffee tips",
+                    label = bahaString(R.string.ui_description),
+                    placeholder = bahaString(R.string.ui_e_g_coffee_tips),
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester)
@@ -2015,7 +2017,7 @@ internal fun ReusableDescriptionEditSheet(
                     horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.snug),
                 ) {
                     Text(
-                        text = "Leave blank to remove.",
+                        text = bahaString(R.string.ui_leave_blank_to_remove),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
@@ -2027,7 +2029,7 @@ internal fun ReusableDescriptionEditSheet(
                     )
                 }
                 PrimaryButton(
-                    text = "Save",
+                    text = bahaString(R.string.ui_save),
                     onClick = { onDone(description.trim().ifEmpty { null }) },
                     colors = ButtonDefaults.buttonColors(),
                     modifier = Modifier.fillMaxWidth().testTag("reusable-description-save"),
@@ -2060,7 +2062,7 @@ private fun ReceiveMethodPickerSheet(
                 .padding(horizontal = CashuTheme.spacing.comfortable)
                 .navigationBarsPadding(),
         ) {
-            FlowSheetTitle(title = "Receive with")
+            FlowSheetTitle(title = bahaString(R.string.ui_receive_with))
             methods.forEach { kind ->
                 Row(
                     modifier = Modifier
@@ -2081,12 +2083,12 @@ private fun ReceiveMethodPickerSheet(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = kind.friendlyTitle,
+                            text = walletUiLabel(kind.friendlyTitle),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium,
                         )
                         Text(
-                            text = kind.friendlyDescriptor,
+                            text = walletUiLabel(kind.friendlyDescriptor),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -2094,7 +2096,7 @@ private fun ReceiveMethodPickerSheet(
                     if (kind == selectedMethod) {
                         Icon(
                             imageVector = Icons.Filled.Check,
-                            contentDescription = "Selected",
+                            contentDescription = bahaString(R.string.ui_selected),
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(CashuTheme.spacing.loose),
                         )
@@ -2131,7 +2133,7 @@ private fun ExpiryCaption(expirySeconds: Long?, nowSeconds: Long) {
             modifier = Modifier.size(14.dp),
         )
         Text(
-            text = if (remaining <= 0) "Expired" else "Expires in $text",
+            text = if (remaining <= 0) bahaString(R.string.ui_expired) else bahaString(R.string.ui_expires_in, text.localizedDigits()),
             style = MaterialTheme.typography.labelMedium.withMonoDigits(),
             color = color,
         )
@@ -2141,7 +2143,8 @@ private fun ExpiryCaption(expirySeconds: Long?, nowSeconds: Long) {
 /** Success-row data lifted out of the paid quote so the terminal renders even
  *  after the sheet body crossfades away. */
 private data class ReceiveSuccessInfo(
-    val amountLabel: String?,
+    val amount: Long?,
+    val unit: String,
     val mintName: String?,
     val method: PaymentMethodKind,
 )
@@ -2153,18 +2156,23 @@ private data class ReceiveSuccessInfo(
 private fun ReceiveSuccessTerminal(
     info: ReceiveSuccessInfo,
     onDone: () -> Unit,
+    useBitcoinSymbol: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val display = LocalWalletAmountDisplay.current
+    val formatter = remember { AmountFormatter() }
+    val amount = info.amount?.let { display.amount(formatter, it, info.unit, useBitcoinSymbol) }
     PaymentStatusScreen(
         phase = PaymentStatusPhase.Success,
-        title = "Payment Received!",
+        title = bahaString(R.string.ui_payment_received),
         onDone = onDone,
         modifier = modifier,
-        successAmount = info.amountLabel,
+        successAmount = amount?.primary,
+        successSecondaryAmount = amount?.secondary,
         rows = {
             if (info.method != PaymentMethodKind.Bolt11 && info.mintName != null) {
                 InspectorRow(
-                    label = "Mint",
+                    label = bahaString(R.string.ui_mint),
                     value = info.mintName,
                 )
             }

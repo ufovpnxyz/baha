@@ -1,5 +1,9 @@
 package com.cashu.me.ui.receive
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import com.cashu.me.ui.components.walletUiLabel
+import com.cashu.me.ui.components.walletUnitLabel
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -52,8 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import java.text.DateFormat
-import java.util.Date
+import com.cashu.me.Core.WalletDateFormat
 import java.net.URI
 import com.cashu.me.Core.AmountFormatter
 import com.cashu.me.Core.CashuRequestStore
@@ -273,7 +276,7 @@ fun CashuRequestDetailScreen(
                 walletState.mints.firstOrNull { it.url == url }?.name ?: url
             }
             CashuRequestDetailContainer(
-                title = request.displayTitle,
+                title = walletUiLabel(request.displayTitle),
                 onClose = onClose,
                 onShare = { context.shareText(request.encoded, subject = request.displayTitle) },
                 asActivitySheet = asActivitySheet,
@@ -289,7 +292,7 @@ fun CashuRequestDetailScreen(
         } else {
 
         CashuRequestDetailContainer(
-            title = request?.displayTitle ?: "Cashu Request",
+            title = request?.let { walletUiLabel(it.displayTitle) } ?: bahaString(R.string.ui_cashu_request),
             onClose = onClose,
             onShare = request?.let { current ->
                 { context.shareText(current.encoded, subject = current.displayTitle) }
@@ -306,11 +309,11 @@ fun CashuRequestDetailScreen(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        text = "Request not found",
+                        text = bahaString(R.string.ui_request_not_found),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Spacer(Modifier.height(CashuTheme.spacing.comfortable))
-                    GhostButton(context = TextButtonContext.Screen, text = "Back", onClick = onClose)
+                    GhostButton(context = TextButtonContext.Screen, text = bahaString(R.string.ui_back), onClick = onClose)
                 }
                 return@CashuRequestDetailContainer
             }
@@ -336,7 +339,7 @@ fun CashuRequestDetailScreen(
                             size = qrSize,
                             shareSubject = request.displayTitle,
                             staticOnly = true,
-                            confirmationMessage = "Copied payment request",
+                            confirmationMessage = bahaString(R.string.ui_copied_payment_request),
                         )
                     },
                 ) {
@@ -366,8 +369,8 @@ fun CashuRequestDetailScreen(
                     val deliveryNotice = requestReadiness.deliveryNoticeOrNull()
                     if (request.isEcashRequest && request.receivedPayments.isEmpty() && deliveryNotice != null) {
                         InlineNotice(
-                            text = deliveryNotice.title,
-                            detail = deliveryNotice.message,
+                            text = walletUiLabel(deliveryNotice.title),
+                            detail = walletUiLabel(deliveryNotice.message),
                             severity = NoticeSeverity.Caution,
                         )
                     }
@@ -379,10 +382,10 @@ fun CashuRequestDetailScreen(
                         }
                         val mintLabel = activeMintUrl?.let { url ->
                             requestMint?.name ?: runCatching { URI(url).host }.getOrNull() ?: url
-                        } ?: "Any mint"
+                        } ?: bahaString(R.string.ui_any_mint)
                         val requestEditable = request.isEcashRequest && !nfcTransferActive
                         InspectorRow(
-                            label = "Mint",
+                            label = bahaString(R.string.ui_mint),
                             value = mintLabel,
                             editable = requestEditable,
                             onClick = if (requestEditable) ({ mintPickerOpen = true }) else null,
@@ -390,8 +393,9 @@ fun CashuRequestDetailScreen(
                         request.displayDescription?.let { DescriptionDetailRow(it) }
                         if (request.isEcashRequest || request.amount == null) {
                             InspectorRow(
-                                label = "Amount",
-                                value = request.amount?.takeIf { it > 0L }?.let(::formatRequestAmount) ?: "Any",
+                                monetaryValue = true,
+                                label = bahaString(R.string.ui_amount),
+                                value = request.amount?.takeIf { it > 0L }?.let(::formatRequestAmount) ?: bahaString(R.string.ui_any_request_amount),
                                 valueMonospaced = true,
                                 editable = requestEditable,
                                 onClick = if (requestEditable) ({ amountPickerOpen = true }) else null,
@@ -399,8 +403,8 @@ fun CashuRequestDetailScreen(
                         }
                         if (request.isEcashRequest) {
                             InspectorRow(
-                                label = "Unit",
-                                value = request.unit.uppercase(),
+                                label = bahaString(R.string.ui_unit),
+                                value = walletUnitLabel(request.unit),
                                 editable = requestEditable && requestMint?.supportsMultipleMintUnits == true,
                                 onClick = if (requestEditable && requestMint?.supportsMultipleMintUnits == true) {
                                     { unitPickerOpen = true }
@@ -408,21 +412,20 @@ fun CashuRequestDetailScreen(
                             )
                         }
                         InspectorRow(
-                            label = "Created",
-                            value = DateFormat.getDateInstance(
-                                DateFormat.MEDIUM, LocalConfiguration.current.locales[0],
-                            ).format(Date(request.createdAtEpochMillis)),
+                            label = bahaString(R.string.ui_created),
+                            value = WalletDateFormat.date(request.createdAtEpochMillis),
                         )
                         if (request.totalReceived > 0L) {
                             InspectorRow(
-                                label = "Total received",
+                                monetaryValue = true,
+                                label = bahaString(R.string.ui_total_received),
                                 value = formatRequestAmount(request.totalReceived),
                                 valueMonospaced = true,
                             )
                         }
 
                         InspectorRow(
-                            label = "Details", value = "",
+                            label = bahaString(R.string.ui_details), value = "",
                             onClick = { technicalDetailsOpen = true },
                             trailingIcon = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                             modifier = Modifier.testTag(UiTestTags.HistoryTransactionDetails),
@@ -445,10 +448,10 @@ fun CashuRequestDetailScreen(
                         maxItemsInEachRow = if (LocalConfiguration.current.fontScale > 1.3f) 1 else 2,
                     ) {
                         SecondaryButton(
-                            text = "Copy",
+                            text = bahaString(R.string.ui_copy),
                             onClick = {
                                 clipboard.setText(AnnotatedString(request.encoded))
-                                confirmationToastController?.show("Copied Cashu request")
+                                confirmationToastController?.show(bahaString(R.string.ui_copied_cashu_request))
                             },
                             modifier = Modifier.weight(1f),
                             compact = true,
@@ -457,7 +460,7 @@ fun CashuRequestDetailScreen(
                         // place; only a NUT-18 ecash request owns this action.
                         if (request.isEcashRequest) {
                             SecondaryButton(
-                                text = "New Request",
+                                text = bahaString(R.string.ui_new_request),
                                 onClick = { regenerate() },
                                 modifier = Modifier.weight(1f),
                                 enabled = !nfcTransferActive,
@@ -509,7 +512,7 @@ fun CashuRequestDetailScreen(
                 UnitPickerSheet(
                     units = requestMint.effectiveMintUnits,
                     selectedUnit = request.unit,
-                    title = "Choose request unit",
+                    title = bahaString(R.string.ui_choose_request_unit),
                     onSelect = { unit ->
                         regenerate(nextUnit = unit)
                         unitPickerOpen = false
@@ -629,9 +632,9 @@ private fun CashuRequestAmountEditSheet(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             SheetHeader(
-                title = "Amount",
+                title = bahaString(R.string.ui_amount),
                 navigationIcon = Icons.Outlined.Close,
-                navigationContentDescription = "Close",
+                navigationContentDescription = bahaString(R.string.ui_close),
                 onNavigationClick = onDismiss,
             )
             Spacer(Modifier.weight(1f))
@@ -647,7 +650,7 @@ private fun CashuRequestAmountEditSheet(
                 amount = amount,
                 onAmountChange = { amount = it },
                 decimals = decimals,
-                buttonText = "Done",
+                buttonText = bahaString(R.string.ui_done),
                 onButtonClick = { onDone(UnitAmountEntry.baseUnits(amount, decimals).takeIf { it > 0 }) },
             )
         }
@@ -665,7 +668,7 @@ internal fun CashuRequestSuccessTerminal(
     PaymentStatusScreen(
         modifier = modifier,
         phase = PaymentStatusPhase.Success,
-        title = "Payment Received!",
+        title = bahaString(R.string.ui_payment_received),
         successAmount = amountLabel,
         onDone = onDone,
         rows = {
@@ -692,14 +695,14 @@ private fun CashuRequestDetailTopBar(
             IconButton(onClick = onClose) {
                 ToolbarIcon(
                     imageVector = Icons.Outlined.Close,
-                    contentDescription = "Close",
+                    contentDescription = bahaString(R.string.ui_close),
                 )
             }
         },
         actions = {
             if (onShare != null) {
                 IconButton(onClick = onShare) {
-                    ToolbarIcon(Icons.Outlined.IosShare, contentDescription = "Share")
+                    ToolbarIcon(Icons.Outlined.IosShare, contentDescription = bahaString(R.string.ui_share))
                 }
             }
         },
@@ -716,14 +719,15 @@ internal fun ColumnScope.CashuRequestReceiptRows(
 ) {
     if (amountLabel != null) {
         InspectorRow(
-            label = "Amount",
+            monetaryValue = true,
+            label = bahaString(R.string.ui_amount),
             value = amountLabel,
             valueMonospaced = true,
         )
     }
     if (mintName != null) {
         InspectorRow(
-            label = "Mint",
+            label = bahaString(R.string.ui_mint),
             value = mintName,
         )
     }

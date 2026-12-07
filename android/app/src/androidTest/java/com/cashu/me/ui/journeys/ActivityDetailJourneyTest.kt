@@ -210,8 +210,6 @@ class ActivityDetailJourneyTest {
             mints = listOf(FakeWalletGateway.TestMintUrl), encoded = "creqAfixture")
         robot.tapText("Cashu Request").awaitText("New Request")
         compose.onNode(hasText("Amount").and(hasText("₿2,100"))).assertExists()
-        compose.runOnIdle { fixture.container.settingsManager.setUseBitcoinSymbol(false) }
-        compose.onNode(hasText("Amount").and(hasText("2,100 sat"))).assertExists()
         compose.onNodeWithText("Total received").assertDoesNotExist()
     }
 

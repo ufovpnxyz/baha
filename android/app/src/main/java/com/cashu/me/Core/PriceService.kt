@@ -15,17 +15,31 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
+enum class PriceSource { Coinbase, Kraken, Nobitex }
+
 data class PriceState(
     val btcPrice: Double = 0.0,
-    val currencyCode: String = "USD",
+    val currencyCode: String = RialCurrency,
     val isEnabled: Boolean = false,
     val isFetching: Boolean = false,
     val lastUpdatedEpochMillis: Long? = null,
     val errorMessage: String? = null,
-)
+    val source: PriceSource? = null,
+) {
+    fun displayPrice(expectedCurrency: String): Double? =
+        btcPrice.takeIf { currencyCode == expectedCurrency && isEnabled && it.isFinite() && it > 0 }
+
+    fun entryPrice(expectedCurrency: String, nowMillis: Long = System.currentTimeMillis()): Double? =
+        displayPrice(expectedCurrency)?.takeIf { currencyCode != RialCurrency || hasFreshRialQuote(nowMillis) }
+
+    private fun hasFreshRialQuote(nowMillis: Long): Boolean =
+        lastUpdatedEpochMillis?.let { nowMillis - it in -QuoteClockToleranceMillis..RialQuoteMaxAgeMillis } == true
+}
 
 interface PriceSettingsStore {
     var showFiatBalance: Boolean
@@ -37,13 +51,13 @@ interface PriceSettingsStore {
     fun setCachedPrice(price: Double, currency: String)
     fun cachedPriceDate(currency: String): Long?
     fun setCachedPriceDate(epochMillis: Long, currency: String)
+    fun cachedPriceSource(currency: String): PriceSource? = null
+    fun setCachedPriceSource(source: PriceSource, currency: String) = Unit
 }
 
 class PriceService internal constructor(
     private val settingsStore: PriceSettingsStore,
-    private val priceFetcher: suspend (String) -> Double = { currency ->
-        withContext(Dispatchers.IO) { fetchCoinbasePrice(currency) }
-    },
+    private val priceFetcher: (suspend (String) -> Double)? = null,
     private val nowEpochMillis: () -> Long = System::currentTimeMillis,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val enableAutoRefresh: Boolean = true,
@@ -100,8 +114,24 @@ class PriceService internal constructor(
             }
         } ?: return null
 
-        val price = try {
-            priceFetcher(request.currencyCode)
+        val quote = try {
+            val injectedPrice = priceFetcher
+            val fetched = when {
+                injectedPrice != null -> BitcoinPriceQuote(injectedPrice(request.currencyCode), nowEpochMillis())
+                request.currencyCode == RialCurrency -> withContext(Dispatchers.IO) { fetchNobitexRialPrice() }
+                request.currencyCode == DollarCurrency -> withContext(Dispatchers.IO) { fetchDollarPrice(nowEpochMillis) }
+                else -> BitcoinPriceQuote(
+                    withContext(Dispatchers.IO) { fetchCoinbasePrice(request.currencyCode) },
+                    nowEpochMillis(),
+                    PriceSource.Coinbase,
+                )
+            }
+            check(fetched.price.isFinite() && fetched.price > 0.0) { "Invalid Bitcoin price." }
+            if (request.currencyCode == RialCurrency) {
+                val age = nowEpochMillis() - fetched.epochMillis
+                check(age in -QuoteClockToleranceMillis..RialQuoteMaxAgeMillis) { "The Nobitex price is stale." }
+            }
+            fetched
         } catch (error: CancellationException) {
             finishCancelledRequest(request)
             throw error
@@ -112,16 +142,17 @@ class PriceService internal constructor(
 
         return synchronized(requestLock) {
             if (isCurrentRequest(request)) {
-                val now = nowEpochMillis()
-                settingsStore.setCachedPrice(price, request.currencyCode)
-                settingsStore.setCachedPriceDate(now, request.currencyCode)
+                settingsStore.setCachedPrice(quote.price, request.currencyCode)
+                settingsStore.setCachedPriceDate(quote.epochMillis, request.currencyCode)
+                quote.source?.let { settingsStore.setCachedPriceSource(it, request.currencyCode) }
                 mutableState.value = mutableState.value.copy(
-                    btcPrice = price,
+                    btcPrice = quote.price,
                     isFetching = false,
-                    lastUpdatedEpochMillis = now,
+                    lastUpdatedEpochMillis = quote.epochMillis,
                     errorMessage = null,
+                    source = quote.source,
                 )
-                price
+                quote.price
             } else {
                 null
             }
@@ -161,6 +192,7 @@ class PriceService internal constructor(
             isFetching = false,
             lastUpdatedEpochMillis = settingsStore.cachedPriceDate(currency),
             errorMessage = null,
+            source = settingsStore.cachedPriceSource(currency),
         )
     }
 
@@ -186,21 +218,53 @@ private data class PriceRequest(
     val currencyCode: String,
 )
 
-private fun fetchCoinbasePrice(currency: String): Double {
-    val connection = (URL("https://api.coinbase.com/v2/prices/BTC-$currency/spot").openConnection() as HttpURLConnection)
-    connection.connectTimeout = 10_000
-    connection.readTimeout = 10_000
+internal fun fetchDollarPrice(
+    nowEpochMillis: () -> Long,
+    coinbase: () -> Double = { fetchCoinbasePrice(DollarCurrency) },
+    kraken: () -> Double = ::fetchKrakenDollarPrice,
+): BitcoinPriceQuote {
     return try {
-        if (connection.responseCode !in 200..299) error("Invalid response from Coinbase.")
+        BitcoinPriceQuote(requirePositivePrice(coinbase()), nowEpochMillis(), PriceSource.Coinbase)
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (error: Exception) {
+        try {
+            BitcoinPriceQuote(requirePositivePrice(kraken()), nowEpochMillis(), PriceSource.Kraken)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (fallbackError: Exception) {
+            fallbackError.addSuppressed(error)
+            throw fallbackError
+        }
+    }
+}
+
+private fun fetchCoinbasePrice(currency: String): Double =
+    readPriceJson("https://api.coinbase.com/v2/prices/BTC-$currency/spot")
+        .getValue("data").jsonObject.getValue("amount").jsonPrimitive.content.toDouble()
+
+private fun fetchKrakenDollarPrice(): Double =
+    parseKrakenDollarPrice(readPriceJson("https://api.kraken.com/0/public/Ticker?pair=XBTUSD"))
+
+internal fun parseKrakenDollarPrice(response: JsonObject): Double {
+    check(response.getValue("error").jsonArray.isEmpty()) { "Invalid Kraken ticker response." }
+    val ticker = response.getValue("result").jsonObject.values.single().jsonObject
+    return requirePositivePrice(ticker.getValue("c").jsonArray.first().jsonPrimitive.content.toDouble())
+}
+
+private fun requirePositivePrice(price: Double): Double {
+    require(price.isFinite() && price > 0.0) { "Invalid Bitcoin price." }
+    return price
+}
+
+private fun readPriceJson(url: String): JsonObject {
+    val connection = URL(url).openConnection() as HttpURLConnection
+    connection.connectTimeout = 5_000
+    connection.readTimeout = 5_000
+    return try {
+        check(connection.responseCode in 200..299) { "Could not fetch the Bitcoin price." }
         val body = connection.inputStream.bufferedReader().use { it.readText() }
-        Json.parseToJsonElement(body)
-            .jsonObject["data"]
-            ?.jsonObject
-            ?.get("amount")
-            ?.jsonPrimitive
-            ?.content
-            ?.toDoubleOrNull()
-            ?: error("Could not parse price data.")
+        Json.parseToJsonElement(body).jsonObject
     } finally {
         connection.disconnect()
     }

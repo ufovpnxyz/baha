@@ -1,5 +1,9 @@
 package com.cashu.me.ui.history
 
+import com.cashu.me.ui.components.LocalWalletAmountDisplay
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import com.cashu.me.ui.components.walletUiLabel
 import com.cashu.me.Core.PendingSendRecovery
 import com.cashu.me.ui.send.PendingSendRecoveryContent
 
@@ -200,13 +204,13 @@ fun TransactionReceiptSheet(
             )
             current.status == TransactionStatus.Completed -> Icon(
                 imageVector = Icons.Filled.CheckCircle,
-                contentDescription = "Completed",
+                contentDescription = bahaString(R.string.ui_completed),
                 tint = CashuTheme.colors.received,
                 modifier = Modifier.size(COMPLETED_RECEIPT_GLYPH_SIZE),
             )
             current.status == TransactionStatus.Failed -> Icon(
                 imageVector = Icons.Filled.Cancel,
-                contentDescription = "Failed",
+                contentDescription = bahaString(R.string.ui_failed),
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(FAILED_GLYPH_SIZE),
             )
@@ -222,10 +226,10 @@ fun TransactionReceiptSheet(
             if (!current.isUnfundedAddress) HeroAmount(
                 transaction = current,
                 formatter = formatter,
-                preferredPrimary = settings.homeBalancePrimary,
+                preferredPrimary = settings.selectedBalancePrimary,
                 useBitcoinSymbol = settings.useBitcoinSymbol,
                 showFiat = settings.showFiatBalance,
-                btcPrice = priceState.btcPrice,
+                btcPrice = priceState.displayPrice(settings.bitcoinPriceCurrency),
                 currencyCode = priceState.currencyCode,
                 compact = showsQr,
             )
@@ -234,8 +238,13 @@ fun TransactionReceiptSheet(
                 fields.forEach { field ->
                     InspectorRow(
                         style = InspectorRowStyle.History,
-                        label = field.label,
-                        value = field.value,
+                        label = walletUiLabel(field.label),
+                        monetaryValue = field.label == "Fee",
+                        value = when (field.label) {
+                            "Status" -> walletUiLabel(field.value)
+                            "Fee" -> LocalWalletAmountDisplay.current.fee(formatter, current.fee, current.unit)
+                            else -> field.value
+                        },
                         valueMonospaced = field.label !in MintNameLabels &&
                             (field.value.length > 24 || field.label in MonospacedLabels),
                         onClick = field.copyValue?.let { full ->
@@ -268,7 +277,7 @@ fun TransactionReceiptSheet(
                 // request, proof) open in a nested full-height sheet, like the
                 // description reader (iOS parity).
                 DisclosureRow(
-                    label = "Details",
+                    label = bahaString(R.string.ui_details),
                     onClick = { showTechnicalDetails = true },
                     modifier = Modifier.testTag(UiTestTags.HistoryTransactionDetails),
                 )
@@ -286,14 +295,14 @@ fun TransactionReceiptSheet(
         ) {
             if (pendingReceiveToken != null && onClaimReceiveToken != null) {
                 PrimaryButton(
-                    text = "Receive",
+                    text = bahaString(R.string.ui_receive),
                     onClick = { dismiss { onClaimReceiveToken(pendingReceiveToken) } },
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
                 if (copyableContent != null) {
                     SecondaryButton(
-                        text = "Copy",
+                        text = bahaString(R.string.ui_copy),
                         compact = true,
                         onClick = {
                             scope.launch {
@@ -314,14 +323,14 @@ fun TransactionReceiptSheet(
                     current.status == TransactionStatus.Pending && current.sagaId != null && current.mintUrl != null
                 ) {
                     SecondaryButton(
-                        text = "Manage pending ecash", compact = true,
+                        text = bahaString(R.string.ui_manage_pending_ecash), compact = true,
                         onClick = { sendRecovery = PendingSendRecovery(current.mintUrl, current.unit, listOf(current.sagaId)) },
                         modifier = Modifier.testTag("cashu.history.manage-pending-send"),
                     )
                 }
                 if (offersManualClaimCheck) {
                     PrimaryButton(
-                        text = if (checkingClaim) "Checking…" else "Check Status",
+                        text = if (checkingClaim) bahaString(R.string.ui_checking) else bahaString(R.string.ui_check_status),
                         onClick = {
                             checkingClaim = true
                             manualCheckResult = null
@@ -423,8 +432,7 @@ private fun copyConfirmationMessage(label: String): String = when (label) {
 }
 
 // Static receipt amount pair — direction already lives in the sheet title, so
-// historical details keep the settled sat amount quiet and unsigned. Fiat is a
-// subordinate live reference, never an interactive display-mode control.
+// historical details keep the amount unsigned and follow the selected display currency.
 
 
 @Composable
@@ -434,7 +442,7 @@ private fun HeroAmount(
     preferredPrimary: String,
     useBitcoinSymbol: Boolean,
     showFiat: Boolean,
-    btcPrice: Double,
+    btcPrice: Double?,
     currencyCode: String,
     compact: Boolean,
 ) {
@@ -454,7 +462,7 @@ private fun HeroAmount(
         AmountHero(
             parts = display.primaryParts,
             scale = if (compact) AmountScale.Compact else AmountScale.Confirm,
-            accessibilityPrefix = "Amount",
+            accessibilityPrefix = bahaString(R.string.ui_amount),
         )
         display.secondary?.let { secondary ->
             AmountText(

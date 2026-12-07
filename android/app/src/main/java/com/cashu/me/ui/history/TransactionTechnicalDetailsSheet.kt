@@ -1,5 +1,12 @@
 package com.cashu.me.ui.history
 
+import com.cashu.me.Core.AmountFormatter
+import com.cashu.me.ui.components.LocalWalletAmountDisplay
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import com.cashu.me.Core.localizedDigits
+import com.cashu.me.ui.components.walletUiLabel
+import androidx.compose.ui.res.stringResource
 import android.content.ClipData
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -68,7 +75,11 @@ fun TransactionTechnicalDetailsSheet(
     LaunchedEffect(current) {
         sections = walletManager.transactionTechnicalDetails(current)
     }
-    TechnicalDetailsContent(sections, TransactionTechnicalDetails.explorerUrl(current, sections), walletManager, onDismissRequest)
+    val feeLabel = LocalWalletAmountDisplay.current.fee(AmountFormatter(), current.fee, current.unit)
+    TechnicalDetailsContent(
+        sections, TransactionTechnicalDetails.explorerUrl(current, sections), walletManager, onDismissRequest,
+        feeLabel = feeLabel,
+    )
 }
 
 @Composable
@@ -95,6 +106,7 @@ private fun TechnicalDetailsContent(
     onDismissRequest: () -> Unit,
     payments: List<Pair<Int, WalletTransaction>> = emptyList(),
     testTag: String = UiTestTags.TransactionDetailsSheet,
+    feeLabel: String? = null,
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -124,11 +136,11 @@ private fun TechnicalDetailsContent(
                 .padding(bottom = CashuTheme.spacing.section),
             verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.section),
         ) {
-            SheetHeader(title = "Details")
+            SheetHeader(title = bahaString(R.string.ui_details))
             sections.forEachIndexed { index, section ->
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SectionHeader(
-                        text = section.title,
+                        text = technicalDetailLabel(section.title),
                         contentPadding = PaddingValues(
                             start = CashuTheme.spacing.comfortable,
                             end = CashuTheme.spacing.comfortable,
@@ -138,8 +150,14 @@ private fun TechnicalDetailsContent(
                     section.rows.forEach { row ->
                         InspectorRow(
                             style = InspectorRowStyle.History,
-                            label = row.label,
-                            value = row.value,
+                            label = technicalDetailLabel(row.label),
+                            monetaryValue = row.label == "Fee" || row.value.startsWith("₿"),
+                            value = when {
+                                row.label == "Fee" -> feeLabel ?: row.value
+                                row.label == "Amount" && row.value == "Any" -> bahaString(R.string.ui_any_request_amount)
+                                row.label == "Method" -> walletUiLabel(row.value)
+                                else -> row.value
+                            },
                             valueMonospaced = row.copyable && row.label != "Mint",
                             onClick = if (row.copyable) {
                                 {
@@ -159,10 +177,10 @@ private fun TechnicalDetailsContent(
             }
             if (payments.isNotEmpty()) {
                 Column {
-                    SectionHeader(text = "Payment details")
+                    SectionHeader(text = bahaString(R.string.ui_payment_details))
                     payments.forEach { (number, payment) ->
                         DisclosureRow(
-                            label = "Payment $number",
+                            label = bahaString(R.string.ui_details_payment_number, number.toString().localizedDigits()),
                             onClick = { selectedPayment = payment },
                             modifier = Modifier.testTag("cashu.history.details.payment.${payment.id}"),
                         )
@@ -171,15 +189,15 @@ private fun TechnicalDetailsContent(
             }
             Column(verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.default)) {
                 SecondaryButton(
-                    text = "Copy all",
+                    text = bahaString(R.string.ui_copy_all),
                     compact = true,
                     onClick = {
-                        copy("Details", TransactionTechnicalDetails.copyAllText(sections), "Copied details")
+                        copy(bahaString(R.string.ui_details), TransactionTechnicalDetails.copyAllText(sections), bahaString(R.string.ui_copied_details))
                     },
                     modifier = Modifier.testTag(UiTestTags.HistoryTransactionDetailsCopyAll),
                 )
                 PrimaryButton(
-                    "Done",
+                    stringResource(R.string.ui_done),
                     onClick = {
                         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() }
                     },
@@ -190,4 +208,15 @@ private fun TechnicalDetailsContent(
     selectedPayment?.let { payment ->
         TransactionTechnicalDetailsSheet(payment, walletManager, onDismissRequest = { selectedPayment = null })
     }
+}
+
+
+private fun technicalDetailLabel(text: String): String {
+    val number = text.substringAfter(' ', "").toIntOrNull() ?: return walletUiLabel(text)
+    val label = when (text.substringBefore(' ')) {
+        "Payment" -> R.string.ui_details_payment_number
+        "Mint" -> R.string.ui_details_mint_number
+        else -> return walletUiLabel(text)
+    }
+    return bahaString(label, number.toString().localizedDigits())
 }

@@ -1,5 +1,10 @@
 package com.cashu.me.ui.restore
 
+import com.cashu.me.ui.components.AmountText
+import com.cashu.me.ui.components.bitcoinAmountText
+import com.cashu.me.Core.AmountFormatter
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.Crossfade
@@ -263,7 +268,7 @@ fun RestoreSeedStep(
 
     val titleAlign = Alignment.CenterHorizontally
     val titleTextAlign = TextAlign.Center
-    val title = "Restore Wallet"
+    val title = bahaString(R.string.ui_restore_wallet)
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -283,7 +288,7 @@ fun RestoreSeedStep(
                 textAlign = titleTextAlign,
             )
             Text(
-                text = "Enter your 12 words in order.",
+                text = bahaString(R.string.ui_enter_your_12_words_in_order),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = titleTextAlign,
@@ -322,7 +327,7 @@ fun RestoreSeedStep(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             PrimaryButton(
-                text = "Next",
+                text = bahaString(R.string.ui_next),
                 onClick = { onNext(seedState.phrase) },
                 enabled = canContinue,
                 loading = restoring,
@@ -330,7 +335,7 @@ fun RestoreSeedStep(
             if (onBack != null) {
                 GhostButton(
                     context = TextButtonContext.Screen,
-                    text = "Back",
+                    text = bahaString(R.string.ui_back),
                     onClick = onBack,
                     enabled = !restoring,
                 )
@@ -609,14 +614,14 @@ fun RestoreMintsStageContent(
             horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.tight),
         ) {
             RestoreCapsuleChip(
-                text = "Add",
+                text = bahaString(R.string.ui_add),
                 icon = Icons.Outlined.Add,
                 onClick = onAdd,
                 enabled = input.isNotBlank(),
                 modifier = Modifier.weight(1f),
             )
             RestoreCapsuleChip(
-                text = "Paste",
+                text = bahaString(R.string.ui_paste),
                 icon = Icons.Outlined.ContentPaste,
                 onClick = onPaste,
                 modifier = Modifier.weight(1f),
@@ -629,8 +634,8 @@ fun RestoreMintsStageContent(
         // for anyone who can't recite their mint URLs, which is most people;
         // third-of-a-row next to Add and Paste both buried it and truncated it.
         RestoreCapsuleChip(
-            text = "Find my mints",
-            busyText = "Checking for your mints…",
+            text = bahaString(R.string.ui_find_my_mints),
+            busyText = bahaString(R.string.ui_checking_for_your_mints),
             icon = Icons.Outlined.Search,
             onClick = onNostr,
             loading = searching,
@@ -740,7 +745,7 @@ fun RestoreMintsStep(
         ) {
             PrimaryButton(
                 text = if (staging.staged.isEmpty()) {
-                    "Restore"
+                    bahaString(R.string.ui_restore)
                 } else {
                     "Restore from ${staging.staged.size} mint${if (staging.staged.size == 1) "" else "s"}"
                 },
@@ -750,7 +755,7 @@ fun RestoreMintsStep(
             if (showBottomBack) {
                 GhostButton(
                     context = TextButtonContext.Screen,
-                    text = "Back",
+                    text = bahaString(R.string.ui_back),
                     onClick = {
                         staging.reset()
                         onBack()
@@ -923,7 +928,7 @@ private fun StagedMintRow(
         IconButton(onClick = onRemove) {
             Icon(
                 Icons.Filled.Cancel,
-                contentDescription = "Remove mint",
+                contentDescription = bahaString(R.string.ui_remove_mint),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1032,7 +1037,9 @@ fun RestoreRecoveredTotal(
         )
         RestoreProgressTransition(value = totalRecovered, direction = { from, to -> if (to >= from) 1 else -1 }) { total ->
             Text(
-                text = "Recovered: $total sats",
+                text = bitcoinAmountText(
+                    bahaString(R.string.ui_recovered_sats, AmountFormatter().formatWalletSats(total, useBitcoinSymbol = true)),
+                ),
                 style = MaterialTheme.typography.bodyMedium
                     .copy(fontWeight = FontWeight.SemiBold)
                     .withMonoDigits(),
@@ -1150,7 +1157,7 @@ fun RestoreProgressStep(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             PrimaryButton(
-                text = "Continue",
+                text = bahaString(R.string.ui_continue),
                 onClick = {
                     walletManager.clearError()
                     state.finishing = true
@@ -1161,7 +1168,7 @@ fun RestoreProgressStep(
                 colors = ButtonDefaults.filledTonalButtonColors(),
             )
             Text(
-                text = "If you restored a different seed, continuing replaces your previous wallet. Its backup is kept until you continue.",
+                text = bahaString(R.string.ui_if_you_restored_a_different_seed_continuing_replaces_your_previou),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -1254,8 +1261,8 @@ private fun RestoreProgressRow(
                             },
                             modifier = Modifier.size(18.dp),
                         )
-                        Text(
-                            text = "${displayPhase.result.unspent} sats",
+                        AmountText(
+                            text = AmountFormatter().formatWalletSats(displayPhase.result.unspent, useBitcoinSymbol = true),
                             style = MaterialTheme.typography.bodyMedium
                                 .copy(
                                     fontWeight = if (displayPhase.result.unspent > 0) {
@@ -1276,7 +1283,7 @@ private fun RestoreProgressRow(
                 is RestoreMintPhase.Failed -> {
                     GhostButton(
                         context = TextButtonContext.Compact,
-                        text = "Retry",
+                        text = bahaString(R.string.ui_retry),
                         onClick = onRetry,
                         // The outgoing button can outlive the failure during its exit animation.
                         enabled = phase is RestoreMintPhase.Failed,

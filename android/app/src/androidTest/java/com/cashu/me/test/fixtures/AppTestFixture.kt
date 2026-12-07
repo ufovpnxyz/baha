@@ -144,7 +144,7 @@ object AppTestFixture {
             priceService = { store ->
                 PriceService(
                     settingsStore = store,
-                    priceFetcher = { currency -> if (currency == "EUR") 80_000.0 else 100_000.0 },
+                    priceFetcher = { currency -> if (currency == "IRR") 136_400_000_000.0 else 100_000.0 },
                     enableAutoRefresh = false,
                 )
             },

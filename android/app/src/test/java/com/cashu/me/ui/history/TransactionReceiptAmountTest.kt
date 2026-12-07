@@ -31,7 +31,7 @@ class TransactionReceiptAmountTest {
             useBitcoinSymbol = false,
         )
 
-        assertEquals("<$0.01", display.primary)
+        assertEquals("$0.0002", display.primary)
         assertEquals("1 sat", display.secondary)
         assertEquals(AmountDisplayPrimary.Fiat, display.effectivePrimary)
     }

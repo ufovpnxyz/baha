@@ -1,5 +1,8 @@
 package com.cashu.me.ui.receive
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -39,7 +42,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.launch
-import com.cashu.me.Core.AmountDisplayPrimary
 import com.cashu.me.Core.AmountFormatter
 import com.cashu.me.Core.AmountParts
 import com.cashu.me.Core.mintDisplayName
@@ -49,7 +51,7 @@ import com.cashu.me.Core.Protocols.CurrencyRegistry
 import com.cashu.me.Core.SettingsManager
 import com.cashu.me.Core.WalletManager
 import com.cashu.me.Models.PendingReceiveToken
-import com.cashu.me.ui.components.AmountFlipDisplay
+import com.cashu.me.ui.send.PaymentConfirmationAmount
 import com.cashu.me.ui.components.AmountHero
 import com.cashu.me.ui.components.GhostButton
 import com.cashu.me.ui.components.InlineNotice
@@ -178,7 +180,7 @@ fun ReceiveEcashDetailScreen(
             } else when (parsed) {
                 is TokenParseOutcome.Invalid -> PaymentStatusScreen(
                     phase = PaymentStatusPhase.Failure,
-                    title = "Couldn't read token",
+                    title = bahaString(R.string.ui_couldn_t_read_token),
                     detail = parsed.message,
                     onDone = onDone,
                 )
@@ -188,11 +190,10 @@ fun ReceiveEcashDetailScreen(
                     review = review,
                     isLoadingFee = isLoadingFee,
                     formatter = formatter,
-                    fiatPrice = if (settings.showFiatBalance) priceState.btcPrice.takeIf { it > 0 } else null,
+                    fiatPrice = priceState.displayPrice(settings.bitcoinPriceCurrency),
                     currencyCode = settings.bitcoinPriceCurrency,
                     useBitcoinSymbol = settings.useBitcoinSymbol,
-                    amountPrimary = AmountDisplayPrimary.fromRaw(settings.amountDisplayPrimary),
-                    onFlipPrimary = { settingsManager.setAmountDisplayPrimary(it.rawValue) },
+                    amountPrimary = settings.selectedBalancePrimary,
                     mintTrust = mintTrust,
                     mintName = mintDisplayName(parsed.info.mint, walletState.mints),
                     onClose = onDone,
@@ -229,8 +230,7 @@ private fun ConfirmContent(
     fiatPrice: Double?,
     currencyCode: String,
     useBitcoinSymbol: Boolean,
-    amountPrimary: AmountDisplayPrimary,
-    onFlipPrimary: (AmountDisplayPrimary) -> Unit,
+    amountPrimary: String,
     mintTrust: ReceiveMintTrust?,
     mintName: String,
     onClose: () -> Unit,
@@ -247,10 +247,10 @@ private fun ConfirmContent(
     val netAmount = info.amount - (fee ?: 0L).coerceIn(0L, info.amount)
     Column(modifier = Modifier.fillMaxSize()) {
         CenterAlignedTopAppBar(
-            title = { Text("Receive Ecash", style = MaterialTheme.typography.titleMedium) },
+            title = { Text(stringResource(R.string.ui_receive_ecash), style = MaterialTheme.typography.titleMedium) },
             navigationIcon = {
                 IconButton(onClick = onClose) {
-                    ToolbarIcon(Icons.Outlined.Close, contentDescription = "Close")
+                    ToolbarIcon(Icons.Outlined.Close, contentDescription = bahaString(R.string.ui_close))
                 }
             },
             colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
@@ -275,14 +275,15 @@ private fun ConfirmContent(
                     }
                 }
             } else if (isSatToken) {
-                AmountFlipDisplay(
-                    amountSats = netAmount,
-                    primary = amountPrimary,
-                    onFlip = onFlipPrimary,
+                PaymentConfirmationAmount(
+                    amount = netAmount,
+                    unit = info.unit,
+                    preferredPrimary = amountPrimary,
+                    showFiat = fiatPrice != null,
                     btcPrice = fiatPrice,
                     currencyCode = currencyCode,
                     useBitcoinSymbol = useBitcoinSymbol,
-                    primaryScale = AmountScale.Hero,
+                    formatter = formatter,
                     modifier = Modifier.padding(horizontal = CashuTheme.spacing.page),
                 )
             } else {
@@ -327,8 +328,8 @@ private fun ConfirmContent(
         ) {
             PrimaryButton(
                 text = if (review?.feeFailure != null) {
-                    if (isLoadingFee) "Retrying…" else "Retry"
-                } else "Receive",
+                    if (isLoadingFee) bahaString(R.string.ui_retrying) else bahaString(R.string.ui_retry)
+                } else bahaString(R.string.ui_receive),
                 onClick = if (review?.feeFailure != null) onRetryFee else onReceive,
                 // Disabled until the fee/lock preview lands (net amount must be
                 // known before committing) and while P2PK-locked to foreign keys.
@@ -355,8 +356,8 @@ internal fun UnknownMintTrustNotice(
     modifier: Modifier = Modifier,
 ) {
     InlineNotice(
-        text = "New mint: ${trust.host}",
-        detail = "Receiving this token will add the mint to your wallet. Continue only if you trust it.",
+        text = bahaString(R.string.ui_new_mint_label, trust.host),
+        detail = bahaString(R.string.ui_receiving_this_token_will_add_the_mint_to_your_wallet_continue_on),
         severity = NoticeSeverity.Caution,
         modifier = modifier,
     )

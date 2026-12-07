@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">بها</string>
+    <string name="nfc_receive_service_description">دریافت پرداخت کشو با NFC</string>
+    <string name="nfc_receive_aid_description">درخواست پرداخت کشو با NFC</string>
+    <string name="loading_wallet">در حال بارگیری کیف پول…</string>
+    <string name="send_cashu_request_unsupported_unit">بها فقط می‌تواند درخواست‌های کشو با واحد ساتوشی را بپردازد.</string>
+    <string name="send_cashu_request_lightning_fallback">مینت درخواست کشو در دسترس نیست. بها می‌تواند این درخواست را با لایتنینگ بپردازد.</string>
+</resources>

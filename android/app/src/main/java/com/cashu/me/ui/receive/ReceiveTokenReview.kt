@@ -1,5 +1,8 @@
 package com.cashu.me.ui.receive
 
+import com.cashu.me.ui.components.LocalWalletAmountDisplay
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
@@ -300,34 +303,36 @@ internal fun TokenInspectorRows(
 ) {
     val isSatToken = info.unit.equals("sat", ignoreCase = true)
     val tokenCurrency = CurrencyRegistry.currencyForMintUnit(info.unit)
+    val amountDisplay = LocalWalletAmountDisplay.current
     val lockPresentation = p2pkLock?.presentation()
     Column(modifier = modifier.fillMaxWidth()) {
         if (feeFailure != null) {
             InspectorRow(
-                label = "Amount",
+                monetaryValue = true,
+                label = bahaString(R.string.ui_amount),
                 value = if (isSatToken) formatter.formatWalletSats(info.amount, useBitcoinSymbol)
                     else CurrencyAmount(info.amount, tokenCurrency).formatted(),
             )
         } else {
             InspectorRow(
-                label = "Fee",
+                monetaryValue = true,
+                label = bahaString(R.string.ui_fee),
                 value = when {
                     fee == null -> ""
-                    fee == 0L -> "No fee"
-                    isSatToken -> formatter.formatWalletSats(fee, useBitcoinSymbol)
-                    else -> CurrencyAmount(fee, tokenCurrency).formatted()
+                    fee == 0L -> bahaString(R.string.ui_no_fee)
+                    else -> amountDisplay.fee(formatter, fee, info.unit)
                 },
                 loading = fee == null,
             )
         }
         InspectorRow(
-            label = "Mint",
+            label = bahaString(R.string.ui_mint),
             value = mintName,
         )
         lockPresentation?.let { lock ->
             lock.targetLabels.forEachIndexed { index, target ->
                 InspectorRow(
-                    label = if (index == 0) "Locked to" else "Also locked to",
+                    label = if (index == 0) bahaString(R.string.ui_locked_to) else bahaString(R.string.ui_also_locked_to),
                     value = target,
                     valueMonospaced = true,
                 )
@@ -338,7 +343,7 @@ internal fun TokenInspectorRows(
                 CashuTheme.colors.onPendingContainer
             }
             InspectorRow(
-                label = "Status",
+                label = bahaString(R.string.ui_status),
                 value = lock.statusText,
                 trailingIcon = if (lock.claimable) {
                     Icons.Outlined.CheckCircle
@@ -351,7 +356,7 @@ internal fun TokenInspectorRows(
         }
         if (info.memo != null) {
             InspectorRow(
-                label = "Memo",
+                label = bahaString(R.string.ui_memo),
                 value = info.memo,
             )
         }
@@ -388,26 +393,24 @@ internal fun TokenClaimTerminal(
         is TokenClaimStatus.Claimed -> ClaimRows(status.amount, status.fee, status.unit, status.mint)
         is TokenClaimStatus.Failed -> ClaimRows(status.amount, status.fee, status.unit, status.mint)
     }
-    fun formattedClaimAmount(value: Long, unit: String): String = if (unit.equals("sat", ignoreCase = true)) {
-        formatter.formatWalletSats(value, useBitcoinSymbol)
-    } else {
-        CurrencyAmount(value, CurrencyRegistry.currencyForMintUnit(unit)).formatted()
-    }
+    val amountDisplay = LocalWalletAmountDisplay.current
+    val shownAmount = rowData?.let { amountDisplay.amount(formatter, it.amount, it.unit, useBitcoinSymbol) }
     PaymentStatusScreen(
         phase = phase,
-        successAmount = rowData?.let { formattedClaimAmount(it.amount, it.unit) },
+        successAmount = shownAmount?.primary,
+        successSecondaryAmount = shownAmount?.secondary,
         title = when (status) {
-            TokenClaimStatus.Claiming -> "Claiming…"
-            is TokenClaimStatus.Claimed -> "Payment Received!"
-            is TokenClaimStatus.Failed -> "Couldn't Receive"
+            TokenClaimStatus.Claiming -> bahaString(R.string.ui_claiming)
+            is TokenClaimStatus.Claimed -> bahaString(R.string.ui_payment_received)
+            is TokenClaimStatus.Failed -> bahaString(R.string.ui_couldn_t_receive)
         },
         detail = (status as? TokenClaimStatus.Failed)?.message?.text,
         // Terminal outcomes (already redeemed) can't be retried — offer Done;
         // anything else returns to Review for another attempt.
         doneLabel = if (status is TokenClaimStatus.Failed && !status.message.isTerminal) {
-            "Try again"
+            bahaString(R.string.ui_try_again)
         } else {
-            "Done"
+            bahaString(R.string.ui_done)
         },
         onDone = when (status) {
             TokenClaimStatus.Claiming -> null
@@ -418,19 +421,19 @@ internal fun TokenClaimTerminal(
         },
         rows = rowData?.let { data ->
             {
-                fun formatted(value: Long) = formattedClaimAmount(value, data.unit)
-                if (phase != PaymentStatusPhase.Success) {
-                    InspectorRow(label = "Amount", value = formatted(data.amount))
+                if (phase != PaymentStatusPhase.Success && shownAmount != null) {
+                    InspectorRow(monetaryValue = true, label = bahaString(R.string.ui_amount), value = shownAmount.primary)
                 }
                 if (data.fee > 0L) {
                     InspectorRow(
-                        label = "Fee",
-                        value = formatted(data.fee),
+                        monetaryValue = true,
+                        label = bahaString(R.string.ui_fee),
+                        value = amountDisplay.fee(formatter, data.fee, data.unit),
                     )
                 }
                 if (data.mint.isNotEmpty()) {
                     InspectorRow(
-                        label = "Mint",
+                        label = bahaString(R.string.ui_mint),
                         value = mintDisplayName(data.mint, knownMints),
                     )
                 }

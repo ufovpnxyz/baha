@@ -59,8 +59,8 @@ object TransactionTechnicalDetails {
                     addAll(mintQuoteRows(mintQuote, unit))
                 } else if (meltQuote != null) {
                     add(plain("State", meltQuote.state.name))
-                    add(plain("Quote amount", nativeAmount(meltQuote.amount, unit)))
-                    add(plain("Fee reserve", nativeAmount(meltQuote.feeReserve, unit)))
+                    add(amountRow("Quote amount", meltQuote.amount, unit))
+                    add(amountRow("Fee reserve", meltQuote.feeReserve, unit))
                     add(expiryRow(meltQuote.expiryEpochSeconds))
                 }
             }
@@ -92,8 +92,8 @@ object TransactionTechnicalDetails {
             add(reference("ID", request.id))
             add(plain("Method", method))
             add(dateRow("Created", request.createdAtEpochMillis))
-            add(plain("Amount", request.amount?.let { nativeAmount(it, request.unit) } ?: "Any"))
-            add(plain("Total received", nativeAmount(request.totalReceived, request.unit)))
+            add(request.amount?.let { amountRow("Amount", it, request.unit) } ?: plain("Amount", "Any"))
+            add(amountRow("Total received", request.totalReceived, request.unit))
             request.mints.forEachIndexed { index, mint ->
                 add(TechnicalDetailRow(if (request.mints.size == 1) "Mint" else "Mint ${index + 1}", mint, copyable = true))
             }
@@ -110,7 +110,7 @@ object TransactionTechnicalDetails {
         request.receivedPayments.forEachIndexed { index, payment ->
             add(TechnicalDetailSection("Payment ${index + 1}", listOf(
                 reference("Transaction ID", payment.transactionId),
-                plain("Amount", nativeAmount(payment.amount, request.unit)),
+                amountRow("Amount", payment.amount, request.unit),
                 dateRow("Date", payment.receivedAtEpochMillis),
             )))
         }
@@ -139,8 +139,8 @@ object TransactionTechnicalDetails {
 
     private fun mintQuoteRows(quote: MintQuoteInfo, unit: String): List<TechnicalDetailRow> = buildList {
         add(plain("State", mintQuoteStateLabel(quote)))
-        add(plain("Amount paid", nativeAmount(quote.amountPaid, unit)))
-        add(plain("Amount issued", nativeAmount(quote.amountIssued, unit)))
+        add(amountRow("Amount paid", quote.amountPaid, unit))
+        add(amountRow("Amount issued", quote.amountIssued, unit))
         add(expiryRow(quote.expiryEpochSeconds))
         if (quote.updatedAtEpochSeconds > 0) add(dateRow("Last updated", quote.updatedAtEpochSeconds * 1000))
     }
@@ -195,8 +195,8 @@ object TransactionTechnicalDetails {
             ?.takeIf { transaction.status == TransactionStatus.Pending && it.isNotEmpty() }
             ?.let { add(plain("Status detail", it)) }
         add(dateRow("Date", transaction.dateEpochMillis))
-        add(plain("Amount", nativeAmount(transaction.amount, transaction.unit)))
-        add(plain("Fee", nativeAmount(transaction.fee, transaction.unit)))
+        add(amountRow("Amount", transaction.amount, transaction.unit))
+        add(amountRow("Fee", transaction.fee, transaction.unit))
         // A URL stays legible; the row wraps instead of cutting it 8…6.
         transaction.mintUrl?.takeIf { it.isNotEmpty() }?.let {
             add(TechnicalDetailRow("Mint", it, it, copyable = true))
@@ -213,10 +213,7 @@ object TransactionTechnicalDetails {
     // report lines up with mint and CDK logs regardless of the reader's locale.
     private fun dateRow(label: String, epochMillis: Long) = TechnicalDetailRow(
         label = label,
-        value = java.text.DateFormat.getDateTimeInstance(
-            java.text.DateFormat.MEDIUM,
-            java.text.DateFormat.MEDIUM,
-        ).format(java.util.Date(epochMillis)),
+        value = WalletDateFormat.dateTime(epochMillis, timeStyle = java.text.DateFormat.MEDIUM),
         fullValue = Instant.ofEpochMilli(epochMillis).truncatedTo(ChronoUnit.SECONDS).toString(),
     )
 
@@ -228,12 +225,15 @@ object TransactionTechnicalDetails {
         return dateRow("Expiry", expiry * 1000)
     }
 
-    // Grouped like every other sat amount in the app, so a deposit reads the
-    // same here as on its History row.
-    private fun nativeAmount(amount: Long, unit: String): String =
-        if (CurrencyRegistry.isSatoshiUnit(unit)) {
-            AmountFormatter().formatSats(amount, includeUnit = true, useBitcoinSymbol = false)
-        } else {
-            TransactionDisplay.formatNativeAmount(amount, unit)
+    private fun amountRow(label: String, amount: Long, unit: String): TechnicalDetailRow {
+        if (!CurrencyRegistry.isSatoshiUnit(unit)) {
+            return plain(label, TransactionDisplay.formatNativeAmount(amount, unit))
         }
+        val formatter = AmountFormatter()
+        return TechnicalDetailRow(
+            label = label,
+            value = formatter.formatWalletSats(amount, useBitcoinSymbol = true),
+            fullValue = formatter.formatSats(amount, includeUnit = true),
+        )
+    }
 }

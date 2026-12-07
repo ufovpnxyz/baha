@@ -111,7 +111,7 @@ class WalletMacrobenchmark {
         const val WaitMs = 5_000L
         const val TargetPackageArg = "targetPackage"
         const val CompilationModeArg = "compilationMode"
-        const val DefaultTargetPackage = "com.cashu.me.debug"
+        const val DefaultTargetPackage = "ir.baha.wallet.debug"
     }
 
     private val targetPackage: String

@@ -1,5 +1,8 @@
 package com.cashu.me.ui.settings
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import com.cashu.me.Core.Wallet.ActionErrorMessages
@@ -173,10 +176,10 @@ fun NostrScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Nostr", style = MaterialTheme.typography.titleMedium) },
+                title = { Text(stringResource(R.string.ui_nostr), style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = bahaString(R.string.ui_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -192,8 +195,7 @@ fun NostrScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             Text(
-                text = "Nostr powers your Lightning address, npub.cash requests, " +
-                    "encrypted backups, and Wallet Connect.",
+                text = bahaString(R.string.ui_nostr_features),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(
@@ -236,7 +238,7 @@ fun NostrScreen(
                 onResetToSeed = { showResetConfirm = true },
             )
 
-            SectionHeader("Relays")
+            SectionHeader(stringResource(R.string.ui_relays))
             NostrRelayInputRow(
                 value = relayInput,
                 onValueChange = { relayInput = it; addRelayError = null },
@@ -255,8 +257,7 @@ fun NostrScreen(
             ) {
                 if (settings.nostrRelays.isEmpty()) {
                     InlineNotice(
-                        text = "No relays configured. Your Lightning address, encrypted " +
-                            "backups, and payment requests stay off until you add one.",
+                        text = bahaString(R.string.ui_nostr_relays_empty),
                         severity = NoticeSeverity.Caution,
                         modifier = Modifier.padding(
                             horizontal = CashuTheme.spacing.comfortable,
@@ -269,7 +270,7 @@ fun NostrScreen(
                             relay = relay,
                             onCopy = {
                                 clipboard.setText(AnnotatedString(relay))
-                                confirmationToastController?.show("Copied relay URL")
+                                confirmationToastController?.show(bahaString(R.string.ui_copied_relay_url))
                             },
                             onRemove = { settingsManager.removeRelay(relay) },
                         )
@@ -280,7 +281,7 @@ fun NostrScreen(
                 "Relays sync your Nostr data for compatible features like npub.cash and backups.",
             )
             NavRow(
-                title = "Reset to default relays",
+                title = bahaString(R.string.ui_reset_to_default_relays),
                 leadingIcon = Icons.Outlined.RestartAlt,
                 showChevron = false,
                 onClick = {
@@ -297,9 +298,9 @@ fun NostrScreen(
                 },
             )
 
-            SectionHeader("Apps")
+            SectionHeader(stringResource(R.string.ui_apps))
             NavRow(
-                title = "Wallet Connect",
+                title = bahaString(R.string.ui_wallet_connect),
                 leadingIcon = Icons.Outlined.Bolt,
                 trailingValue = if (nwcState.isEnabled) "On" else "Off",
                 onClick = onOpenWalletConnect,
@@ -321,14 +322,14 @@ fun NostrScreen(
                     .padding(bottom = CashuTheme.spacing.section),
                 verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.snug),
             ) {
-                SheetHeader(title = "Choose a custom key")
+                SheetHeader(title = bahaString(R.string.ui_choose_a_custom_key))
                 Text(
-                    "Generate a new Nostr key or import one you already use.",
+                    stringResource(R.string.ui_generate_a_new_nostr_key_or_import_one_you_already_use),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 NavRow(
-                    title = "Generate a new key",
+                    title = bahaString(R.string.ui_generate_a_new_key),
                     leadingIcon = Icons.Outlined.AddCircleOutline,
                     showChevron = false,
                     onClick = {
@@ -337,7 +338,7 @@ fun NostrScreen(
                     },
                 )
                 NavRow(
-                    title = "Import an existing nsec",
+                    title = bahaString(R.string.ui_import_an_existing_nsec),
                     leadingIcon = Icons.Outlined.FileDownload,
                     showChevron = false,
                     onClick = {
@@ -345,7 +346,7 @@ fun NostrScreen(
                         showImport = true
                     },
                 )
-                SecondaryButton("Cancel", onClick = { showMissingCustomKeyChoice = false })
+                SecondaryButton(stringResource(R.string.ui_cancel), onClick = { showMissingCustomKeyChoice = false })
             }
         }
     }
@@ -377,9 +378,9 @@ fun NostrScreen(
 
     if (showGenerateConfirm) {
         ActionConfirmationSheet(
-            title = "Generate new key?",
+            title = bahaString(R.string.ui_generate_new_key_2),
             message = NostrIdentityReplacementWarnings.Generate,
-            actionLabel = "Generate",
+            actionLabel = bahaString(R.string.ui_generate),
             onConfirm = {
                 showGenerateConfirm = false
                 performIdentityMutation(
@@ -393,9 +394,9 @@ fun NostrScreen(
 
     if (showResetConfirm) {
         ActionConfirmationSheet(
-            title = "Reset to wallet seed?",
+            title = bahaString(R.string.ui_reset_to_wallet_seed_2),
             message = NostrIdentityReplacementWarnings.Reset,
-            actionLabel = "Reset",
+            actionLabel = bahaString(R.string.ui_reset),
             // Deletes the custom key — the commit wears destructive red.
             destructive = true,
             onConfirm = {
@@ -411,9 +412,9 @@ fun NostrScreen(
 
     pendingSignerType?.let { signerType ->
         ActionConfirmationSheet(
-            title = "Switch Nostr key?",
+            title = bahaString(R.string.ui_switch_nostr_key),
             message = NostrIdentityReplacementWarnings.switchTo(signerType.displayName),
-            actionLabel = "Switch",
+            actionLabel = bahaString(R.string.ui_switch),
             destructive = true,
             onConfirm = {
                 pendingSignerType = null
@@ -428,9 +429,12 @@ fun NostrScreen(
 
     if (showRelayResetConfirm) {
         ActionConfirmationSheet(
-            title = "Reset to default relays?",
-            message = "This replaces your relay list with " + SettingsManager.defaultNostrRelays.joinToString(", ") + ".",
-            actionLabel = "Reset",
+            title = bahaString(R.string.ui_reset_to_default_relays_2),
+            message = bahaString(
+                R.string.ui_nostr_reset_relay_list,
+                SettingsManager.defaultNostrRelays.joinToString(", "),
+            ),
+            actionLabel = bahaString(R.string.ui_reset),
             destructive = true,
             onConfirm = {
                 showRelayResetConfirm = false
@@ -442,7 +446,7 @@ fun NostrScreen(
 
     if (showNsecReveal) {
         PrivateKeyRevealSheet(
-            title = "Nostr Private Key",
+            title = bahaString(R.string.ui_nostr_private_key),
             // Read through the service so a generate/import while the sheet is
             // open cannot hand back the key it replaced.
             loadNsec = { nostrService.state.value.nsec.takeIf(String::isNotBlank) },
@@ -509,9 +513,9 @@ private fun NsecImportSheet(
             ) {
                 SheetHeader(
                     title = when (step) {
-                        NsecImportStep.Entry -> "Import Key"
-                        NsecImportStep.Confirm -> "Replace Nostr key?"
-                        NsecImportStep.Success -> "Key Imported"
+                        NsecImportStep.Entry -> bahaString(R.string.ui_import_key_2)
+                        NsecImportStep.Confirm -> bahaString(R.string.ui_replace_nostr_key)
+                        NsecImportStep.Success -> bahaString(R.string.ui_key_imported)
                     },
                 )
                 AnimatedContent(
@@ -530,8 +534,7 @@ private fun NsecImportSheet(
                             verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.section),
                         ) {
                             Text(
-                                text = "Enter your nsec (Nostr private key) to use it for " +
-                                    "your Lightning address.",
+                                text = bahaString(R.string.ui_nostr_import_nsec_details),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -543,7 +546,7 @@ private fun NsecImportSheet(
                                     onInputChange(it)
                                     onErrorChange(null)
                                 },
-                                label = "Nostr private key",
+                                label = bahaString(R.string.ui_nostr_private_key_2),
                                 placeholder = "nsec1…",
                                 singleLine = true,
                                 isError = error != null,
@@ -557,7 +560,7 @@ private fun NsecImportSheet(
                                             onInputChange("")
                                             onErrorChange(null)
                                         }) {
-                                            Icon(Icons.Outlined.Cancel, contentDescription = "Clear")
+                                            Icon(Icons.Outlined.Cancel, contentDescription = bahaString(R.string.ui_clear))
                                         }
                                     }
                                 } else {
@@ -570,7 +573,7 @@ private fun NsecImportSheet(
                                 horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.snug),
                             ) {
                                 SecondaryButton(
-                                    text = "Paste",
+                                    text = bahaString(R.string.ui_paste),
                                     onClick = {
                                         val text = clipboard.getText()?.text?.trim().orEmpty()
                                         if (text.isEmpty()) {
@@ -583,7 +586,7 @@ private fun NsecImportSheet(
                                     modifier = Modifier.weight(1f),
                                 )
                                 PrimaryButton(
-                                    text = "Review Import",
+                                    text = bahaString(R.string.ui_review_import),
                                     onClick = ::review,
                                     enabled = input.isNotBlank(),
                                     colors = ButtonDefaults.buttonColors(),
@@ -606,13 +609,13 @@ private fun NsecImportSheet(
                                 horizontalArrangement = Arrangement.spacedBy(CashuTheme.spacing.snug),
                             ) {
                                 SecondaryButton(
-                                    text = "Cancel",
+                                    text = bahaString(R.string.ui_cancel),
                                     onClick = { step = NsecImportStep.Entry },
                                     enabled = !importing,
                                     modifier = Modifier.weight(1f),
                                 )
                                 PrimaryButton(
-                                    text = "Import",
+                                    text = bahaString(R.string.ui_import),
                                     onClick = {
                                         onConfirmImport(
                                             input.trim(),
@@ -636,13 +639,12 @@ private fun NsecImportSheet(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.CheckCircle,
-                                contentDescription = "Success",
+                                contentDescription = bahaString(R.string.ui_success),
                                 tint = CashuTheme.colors.onReceivedContainer,
                                 modifier = Modifier.size(ImportSuccessGlyphSize),
                             )
                             Text(
-                                text = "Your Nostr key was replaced with the imported key. " +
-                                    "Your Lightning address and npub.cash now come from this key.",
+                                text = bahaString(R.string.ui_nostr_import_nsec_success),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -652,7 +654,7 @@ private fun NsecImportSheet(
                             // surfaceContainerHigh (#1C1C1C) in dark, so demoting
                             // to SecondaryButton here made this Done the loudest.
                             PrimaryButton(
-                                text = "Done",
+                                text = bahaString(R.string.ui_done),
                                 onClick = onDismiss,
                                 modifier = Modifier.fillMaxWidth(),
                             )

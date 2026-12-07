@@ -1,5 +1,9 @@
 package com.cashu.me.ui.settings
 
+import com.cashu.me.ui.components.walletUiLabel
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
@@ -87,10 +91,10 @@ fun RecoverDepositScreen(walletManager: WalletManager, onClose: () -> Unit) {
 
     BackHandler(enabled = working) { /* Keep the approved operation visible until it finishes. */ }
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Recover deposit", style = MaterialTheme.typography.titleMedium) },
+        TopAppBar(title = { Text(stringResource(R.string.ui_recover_deposit), style = MaterialTheme.typography.titleMedium) },
             navigationIcon = {
                 IconButton(onClick = onClose, enabled = !working) {
-                    ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                    ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = bahaString(R.string.ui_back))
                 }
             }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background))
     }) { padding ->
@@ -98,34 +102,34 @@ fun RecoverDepositScreen(walletManager: WalletManager, onClose: () -> Unit) {
             .padding(top = CashuTheme.spacing.loose, bottom = CashuTheme.spacing.section)) {
             Column(Modifier.padding(horizontal = CashuTheme.spacing.comfortable),
                 verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.loose)) {
-                CashuTextField(value = mintUrl, onValueChange = { mintUrl = it; clearResult() }, label = "Mint URL",
+                CashuTextField(value = mintUrl, onValueChange = { mintUrl = it; clearResult() }, label = bahaString(R.string.ui_mint_url),
                     placeholder = "https://…", singleLine = true, enabled = !working,
                     modifier = Modifier.fillMaxWidth().testTag("depositRecoveryMintURL"),
                     trailingIcon = if (walletState.mints.isNotEmpty()) {
                         {
                             IconButton(enabled = !working, modifier = Modifier.testTag("depositRecoveryMintPicker"),
                                 onClick = { focus.clearFocus(); showMintPicker = true }) {
-                                Icon(Icons.Outlined.ExpandMore, contentDescription = "Choose mint")
+                                Icon(Icons.Outlined.ExpandMore, contentDescription = bahaString(R.string.ui_choose_mint))
                             }
                         }
                     } else null,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false,
                         keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                     keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }))
-                CashuTextField(value = quoteId, onValueChange = { quoteId = it; clearResult() }, label = "Quote ID",
-                    placeholder = "Paste quote ID", singleLine = true, enabled = !working,
+                CashuTextField(value = quoteId, onValueChange = { quoteId = it; clearResult() }, label = bahaString(R.string.ui_quote_id),
+                    placeholder = bahaString(R.string.ui_paste_quote_id), singleLine = true, enabled = !working,
                     modifier = Modifier.fillMaxWidth().testTag("depositRecoveryQuoteID"),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false,
                         imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }))
             }
-            NavRow(title = "Options", subtitle = "${method.friendlyTitle} · $unitLabel", enabled = !working,
+            NavRow(title = bahaString(R.string.ui_options), subtitle = "${walletUiLabel(method.friendlyTitle)} · $unitLabel", enabled = !working,
                 trailingIcon = if (showOptions) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 modifier = Modifier.padding(top = CashuTheme.spacing.snug).testTag("depositRecoveryOptions")
                     .semantics { stateDescription = if (showOptions) "Expanded" else "Collapsed" },
                 onClick = { focus.clearFocus(); showOptions = !showOptions })
             Column(Modifier.animateContentSize()) {
                 if (showOptions) {
-                    RecoveryChoice("Payment method", method.friendlyTitle, PaymentMethodKind.entries.map { it.friendlyTitle }, !working) {
+                    RecoveryChoice(bahaString(R.string.ui_select_payment_method), walletUiLabel(method.friendlyTitle), PaymentMethodKind.entries.map { walletUiLabel(it.friendlyTitle) }, !working) {
                         methodRaw = PaymentMethodKind.entries[it].rawValue; clearResult()
                     }
                     RecoveryChoice("Currency", unitLabel,
@@ -144,7 +148,7 @@ fun RecoverDepositScreen(walletManager: WalletManager, onClose: () -> Unit) {
                 InlineNoticeHost(text = result?.message,
                     severity = if (result?.status == DepositRecoveryStatus.Recovered) NoticeSeverity.Success else NoticeSeverity.Info,
                     modifier = Modifier.testTag("depositRecoveryResult"))
-                PrimaryButton(text = if (recovered) "Done" else "Recover deposit", loading = working,
+                PrimaryButton(text = if (recovered) bahaString(R.string.ui_done) else bahaString(R.string.ui_recover_deposit), loading = working,
                     enabled = !working && walletState.isRuntimeReady && mintUrl.isNotBlank() && quoteId.isNotBlank(),
                     modifier = Modifier.padding(top = CashuTheme.spacing.snug).testTag("recoverDepositButton"), onClick = {
                         focus.clearFocus()
@@ -155,7 +159,7 @@ fun RecoverDepositScreen(walletManager: WalletManager, onClose: () -> Unit) {
                         }
                     })
                 if (!recovered) {
-                    Text("Uses this wallet's seed phrase.", style = MaterialTheme.typography.bodySmall,
+                    Text(stringResource(R.string.ui_uses_this_wallet_s_seed_phrase), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth())
                 }
@@ -175,9 +179,9 @@ fun RecoverDepositScreen(walletManager: WalletManager, onClose: () -> Unit) {
         )
     }
     approval?.let { request ->
-        ActionConfirmationSheet(title = "Recover this deposit?",
-            message = "Claim this deposit at ${URI(request.mintUrl).host} using this wallet's seed phrase.",
-            actionLabel = "Recover", onDismiss = { approval = null }, onConfirm = {
+        ActionConfirmationSheet(title = bahaString(R.string.ui_recover_this_deposit),
+            message = bahaString(R.string.ui_recover_using_wallet_seed, URI(request.mintUrl).host.orEmpty()),
+            actionLabel = bahaString(R.string.ui_recover), onDismiss = { approval = null }, onConfirm = {
                 approval = null
                 working = true
                 scope.launch {

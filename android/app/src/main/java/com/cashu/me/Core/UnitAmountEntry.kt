@@ -12,7 +12,7 @@ package com.cashu.me.Core
  * Grammar (the separator is always "."; display localizes it):
  *
  *     raw  := "" | INT | INT "." | INT "." FRAC
- *     INT  := "0" | [1-9][0-9]{0,11}
+ *     INT  := "0" | [1-9][0-9]{0,maxIntegerDigits - 1}
  *     FRAC := [0-9]{0,decimals}
  *
  * The trailing "." *is* the "fraction armed" state, so a screen needs no extra
@@ -23,9 +23,10 @@ object UnitAmountEntry {
     const val SEPARATOR = "."
 
     /** Ceiling on the integer part, so a held key can't run past sane bounds. */
-    private const val MAX_INTEGER_DIGITS = 12
+    private const val MAX_INTEGER_DIGITS = 16
+    private const val MAX_BASE_UNIT_DIGITS = 18
 
-    /** Keeps `10^(MAX_INTEGER_DIGITS + decimals)` inside Long for any unit. */
+    /** Maximum precision supported by the keypad. */
     private const val MAX_DECIMALS = 6
 
     /** Parse the raw entry string into base (minor) units. "5" @2 → 500. */
@@ -39,7 +40,7 @@ object UnitAmountEntry {
             .trimStart('0')
         // A raw longer than the grammar allows can only arrive pre-seeded; clamp
         // rather than letting toLongOrNull() fail into a silent zero.
-        if (wholeDigits.length > MAX_INTEGER_DIGITS) return max
+        if (wholeDigits.length > maxIntegerDigits(d)) return max
         val whole = wholeDigits.toLongOrNull() ?: 0L
         if (d <= 0) return whole.coerceAtMost(max)
 
@@ -62,7 +63,7 @@ object UnitAmountEntry {
         }
         // Integer part: a lone leading zero is replaced, never extended.
         if (raw.isEmpty() || raw == "0") return digit.toString()
-        if (raw.length >= MAX_INTEGER_DIGITS) return raw
+        if (raw.length >= maxIntegerDigits(decimals)) return raw
         return raw + digit
     }
 
@@ -100,8 +101,11 @@ object UnitAmountEntry {
         return "$whole$SEPARATOR${fraction.toString().padStart(d, '0')}"
     }
 
-    /** The largest amount the grammar can express for a unit: 12 integer digits. */
-    fun maxBaseUnits(decimals: Int): Long = pow10(MAX_INTEGER_DIGITS + clampDecimals(decimals)) - 1
+    /** Keep the integer and fraction together within a safely representable Long. */
+    fun maxBaseUnits(decimals: Int): Long = pow10(maxIntegerDigits(decimals) + clampDecimals(decimals)) - 1
+
+    private fun maxIntegerDigits(decimals: Int): Int =
+        minOf(MAX_INTEGER_DIGITS, MAX_BASE_UNIT_DIGITS - clampDecimals(decimals))
 
     private fun clampDecimals(decimals: Int): Int = decimals.coerceIn(0, MAX_DECIMALS)
 

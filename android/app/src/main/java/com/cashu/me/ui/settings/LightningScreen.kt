@@ -1,5 +1,9 @@
 package com.cashu.me.ui.settings
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import com.cashu.me.ui.components.walletUiLabel
+import androidx.compose.ui.res.stringResource
 import android.content.ClipData
 
 import androidx.compose.runtime.setValue
@@ -135,10 +139,10 @@ fun LightningScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Lightning", style = MaterialTheme.typography.titleMedium) },
+                title = { Text(stringResource(R.string.ui_lightning), style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = bahaString(R.string.ui_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -154,14 +158,14 @@ fun LightningScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.snug),
         ) {
-            SectionHeader("Lightning address")
+            SectionHeader(stringResource(R.string.ui_lightning_address_2))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
             ) {
                 ToggleRow(
-                    title = LightningAddressSettingsCopy.EnableTitle,
+                    title = walletUiLabel(LightningAddressSettingsCopy.EnableTitle),
                     checked = npcState.isEnabled,
                     onCheckedChange = { npcService.setEnabled(it) },
                 )
@@ -171,7 +175,7 @@ fun LightningScreen(
                         onCopy = {
                             scope.launch {
                                 clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Lightning Address", npcState.lightningAddress)))
-                                toast?.show("Copied Lightning address")
+                                toast?.show(bahaString(R.string.ui_copied_lightning_address_2))
                             }
                         },
                         onShowQr = { addressQrOpen = true },
@@ -182,7 +186,7 @@ fun LightningScreen(
                 // while the address is still being derived.
                 when {
                     !npcState.isEnabled ->
-                        SettingsFooterText(LightningAddressSettingsCopy.EnableSubtitle)
+                        SettingsFooterText(walletUiLabel(LightningAddressSettingsCopy.EnableSubtitle))
                     npcState.errorMessage != null -> InlineNotice(
                         text = npcState.errorMessage!!,
                         modifier = Modifier.padding(
@@ -222,22 +226,22 @@ fun LightningScreen(
                 verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.snug),
             ) {
                 if (addressReady) {
-                    SectionHeader("Preferences")
+                    SectionHeader(stringResource(R.string.ui_preferences))
                     ToggleRow(
-                        title = LightningAddressSettingsCopy.AutomaticClaimTitle,
+                        title = walletUiLabel(LightningAddressSettingsCopy.AutomaticClaimTitle),
                         checked = npcState.automaticClaim,
                         onCheckedChange = { npcService.setAutomaticClaim(it) },
                     )
                     if (walletState.mints.isNotEmpty()) {
                         NavRow(
-                            title = LightningAddressSettingsCopy.ReceivingMintTitle,
+                            title = walletUiLabel(LightningAddressSettingsCopy.ReceivingMintTitle),
                             trailingValue = walletState.mints
                                 .firstOrNull { it.url == npcState.selectedMintUrl }?.name
-                                ?: LightningAddressSettingsCopy.SelectMintFallback,
+                                ?: walletUiLabel(LightningAddressSettingsCopy.SelectMintFallback),
                             onClick = { mintPickerOpen = true },
                         )
                     }
-                    SettingsFooterText(LightningAddressSettingsCopy.PreferencesFooter)
+                    SettingsFooterText(walletUiLabel(LightningAddressSettingsCopy.PreferencesFooter))
                     CheckForPaymentsRow(
                         checking = npcState.isCheckingPayments,
                         lastCheckEpochMillis = npcState.lastCheckEpochMillis,
@@ -245,7 +249,7 @@ fun LightningScreen(
                         onClick = { npcService.checkAndClaimPayments() },
                     )
                     if (!settings.checkIncomingInvoices) {
-                        SettingsFooterText(LightningAddressSettingsCopy.ChecksOffFooter)
+                        SettingsFooterText(walletUiLabel(LightningAddressSettingsCopy.ChecksOffFooter))
                     }
                 }
             }
@@ -263,7 +267,7 @@ fun LightningScreen(
             onDismiss = { mintPickerOpen = false },
             // Titled after the row that opened it, so the sheet reads as a
             // continuation of the tap rather than a new context.
-            title = LightningAddressSettingsCopy.ReceivingMintTitle,
+            title = walletUiLabel(LightningAddressSettingsCopy.ReceivingMintTitle),
         )
     }
 
@@ -291,7 +295,7 @@ internal fun LightningAddressSetupFeedback(
     when (status) {
         LightningAddressSetupStatus.Ready -> Unit
         LightningAddressSetupStatus.Empty -> Text(
-            text = "No Lightning address configured. Enable below to receive at an @ address.",
+            text = bahaString(R.string.ui_no_lightning_address_configured_enable_below_to_receive_at_an_add),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = contentModifier,
@@ -305,7 +309,7 @@ internal fun LightningAddressSetupFeedback(
                 modifier = Modifier.size(CashuTheme.spacing.loose),
             )
             Text(
-                text = "Setting up Lightning address…",
+                text = bahaString(R.string.ui_setting_up_lightning_address),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -320,7 +324,7 @@ internal fun LightningAddressSetupFeedback(
                 severity = NoticeSeverity.Error,
             )
             PrimaryButton(
-                text = "Try setup again",
+                text = bahaString(R.string.ui_try_setup_again),
                 onClick = onRetry,
                 loading = retrying,
                 enabled = !retrying,
@@ -366,14 +370,14 @@ private fun LightningAddressRow(
         IconButton(onClick = onCopy) {
             Icon(
                 imageVector = Icons.Outlined.ContentCopy,
-                contentDescription = "Copy Lightning address",
+                contentDescription = bahaString(R.string.ui_copy_lightning_address),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         IconButton(onClick = onShowQr) {
             Icon(
                 imageVector = Icons.Outlined.QrCode2,
-                contentDescription = "Show Lightning address QR code",
+                contentDescription = bahaString(R.string.ui_show_lightning_address_qr_code),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -395,8 +399,8 @@ private fun CheckForPaymentsRow(
     onClick: () -> Unit,
 ) {
     val caption = lastCheckEpochMillis
-        ?.let { "Last checked ${formatRelativeRecency(it)}" }
-        ?: LightningAddressSettingsCopy.NeverCheckedCaption
+        ?.let { bahaString(R.string.ui_lightning_last_check, formatRelativeRecency(it)) }
+        ?: walletUiLabel(LightningAddressSettingsCopy.NeverCheckedCaption)
     ListItem(
         modifier = Modifier
             .alpha(if (allowed) 1f else 0.5f)
@@ -420,7 +424,7 @@ private fun CheckForPaymentsRow(
                 }
             }
         },
-        headlineContent = { Text(LightningAddressSettingsCopy.CheckPaymentsTitle) },
+        headlineContent = { Text(walletUiLabel(LightningAddressSettingsCopy.CheckPaymentsTitle)) },
         supportingContent = {
             Text(
                 text = caption,

@@ -1,5 +1,8 @@
 package com.cashu.me.ui.settings
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import com.cashu.me.Core.Wallet.ActionErrorMessages
@@ -68,10 +71,10 @@ fun BackupRestoreScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Backup & Restore", style = MaterialTheme.typography.titleMedium) },
+                title = { Text(stringResource(R.string.ui_backup_restore), style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = bahaString(R.string.ui_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -87,34 +90,34 @@ fun BackupRestoreScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             NavRow(
-                title = "Backup seed phrase",
-                subtitle = "View and copy your 12 recovery words.",
+                title = bahaString(R.string.ui_backup_seed_phrase),
+                subtitle = bahaString(R.string.ui_view_and_copy_your_12_recovery_words),
                 leadingIcon = Icons.Outlined.VpnKey,
                 onClick = { showBackupSheet = true },
             )
             NavRow(
-                title = "Restore",
-                subtitle = "Restore a wallet and recover funds from mints.",
+                title = bahaString(R.string.ui_restore),
+                subtitle = bahaString(R.string.ui_restore_a_wallet_and_recover_funds_from_mints),
                 leadingIcon = Icons.Outlined.Restore,
                 onClick = onOpenRestore,
             )
 
             NavRow(
-                title = "Recover a deposit",
-                subtitle = "Claim a lost deposit using its quote ID.",
+                title = bahaString(R.string.ui_recover_a_deposit),
+                subtitle = bahaString(R.string.ui_claim_a_lost_deposit_using_its_quote_id),
                 leadingIcon = Icons.Outlined.Restore,
                 onClick = onOpenRecoverDeposit,
             )
 
-            SectionHeader("Mint backup")
+            SectionHeader(stringResource(R.string.ui_mint_backup))
             ToggleRow(
-                title = "Automatic mint backup",
-                subtitle = "Publish after every mint change.",
+                title = bahaString(R.string.ui_automatic_mint_backup),
+                subtitle = bahaString(R.string.ui_publish_after_every_mint_change),
                 checked = settings.nostrMintBackupEnabled,
                 onCheckedChange = settingsManager::setNostrMintBackupEnabled,
             )
             NavRow(
-                title = if (backupState.isBackingUp) "Backing up…" else "Back up now",
+                title = if (backupState.isBackingUp) bahaString(R.string.ui_backing_up) else bahaString(R.string.ui_back_up_now),
                 leadingIcon = Icons.Outlined.CloudUpload,
                 enabled = !backupState.isBackingUp && walletState.mints.isNotEmpty(),
                 showChevron = false,
@@ -162,11 +165,9 @@ fun BackupRestoreScreen(
 /** iOS NostrMintBackupSettingsSection.footerText. */
 private fun mintBackupFooter(hasMints: Boolean, lastBackupEpochMillis: Long?): String = when {
     !hasMints ->
-        "Add a mint to back up. The list is encrypted to your seed and published to your relays."
+        bahaString(R.string.ui_mint_backup_needs_mint)
     lastBackupEpochMillis != null ->
-        "Your mint list is encrypted to your seed and published to your relays. " +
-            "Last backup ${formatRelativeTimestamp(lastBackupEpochMillis)}."
+        bahaString(R.string.ui_mint_backup_last, formatRelativeTimestamp(lastBackupEpochMillis))
     else ->
-        "Your mint list is encrypted to your seed and published to your relays, " +
-            "so restoring from seed can find your mints."
+        bahaString(R.string.ui_mint_backup_restore)
 }

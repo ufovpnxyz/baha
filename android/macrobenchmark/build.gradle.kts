@@ -13,7 +13,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["targetPackage"] = providers
             .gradleProperty("benchmarkTargetPackage")
-            .getOrElse("com.cashu.me.debug")
+            .getOrElse("ir.baha.wallet.debug")
     }
 
     targetProjectPath = ":app"

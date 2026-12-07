@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -58,7 +59,11 @@ fun CashuTheme(
         }
     }
 
-    val fonts = CashuFonts.Geist
+    val fonts = if (LocalConfiguration.current.locales[0].language == "fa") {
+        CashuFonts.Vazirmatn
+    } else {
+        CashuFonts.Geist
+    }
 
     CompositionLocalProvider(
         LocalCashuColors provides cashuColors,

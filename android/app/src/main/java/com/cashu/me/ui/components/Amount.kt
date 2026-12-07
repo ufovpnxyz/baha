@@ -6,7 +6,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -21,20 +23,34 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.sp
 import com.cashu.me.Core.AmountFormatter
 import com.cashu.me.ui.theme.CashuFonts
 import com.cashu.me.ui.theme.CashuTheme
 import com.cashu.me.ui.theme.withMonoDigits
+import com.cashu.me.ui.theme.scaledBy
 import com.cashu.me.ui.theme.BitcoinSymbol
 import com.cashu.me.ui.theme.rememberReducedMotion
 
 /** Keep the existing Bitcoin face at the surrounding text's size and weight. */
 internal fun bitcoinAmountText(text: String): AnnotatedString = buildAnnotatedString {
-    append(text)
-    text.forEachIndexed { index, character ->
+    val rialStart = text.indexOf("ریال ")
+    val shown = if (rialStart >= 0 && text.take(rialStart).all { it in "+-−<" }) {
+        // Separate the RTL unit from the digits, even when embedded in RTL text.
+        val boundary = rialStart + "ریال ".length
+        "\u2066${text.take(boundary)}\u200E${text.drop(boundary)}\u2069"
+    } else {
+        text
+    }
+    append(shown)
+    shown.forEachIndexed { index, character ->
         if (character == '₿') {
             addStyle(SpanStyle(fontFamily = BitcoinSymbol), index, index + 1)
         }
@@ -89,16 +105,17 @@ fun AmountText(
     color: Color = Color.Unspecified,
     animated: Boolean = true,
     rollDigits: Boolean = false,
-    maxLines: Int = Int.MAX_VALUE,
+    maxLines: Int = 1,
     // Ellipsis, not Clip: a hard cut mid-glyph reads as a rendering fault,
     // and every caller that had thought about it was already overriding this.
     overflow: TextOverflow = TextOverflow.Ellipsis,
-    autoSize: TextAutoSize? = null,
     annotated: AnnotatedString? = null,
     semanticsLabel: String? = null,
 ) {
     val resolvedColor = if (color == Color.Unspecified) LocalContentColor.current else color
-    val finalStyle = style.withMonoDigits().copy(color = resolvedColor)
+    // Treat the amount as one LTR expression inside the surrounding layout.
+    // In RTL a neutral leading sign otherwise moves behind the Persian digits.
+    val finalStyle = style.withMonoDigits().copy(color = resolvedColor, textDirection = TextDirection.Ltr)
     val styledText = (annotated ?: bitcoinAmountText(text)).withLoweredHiddenDigits(CashuTheme.fonts)
     val contentAlignment = when (finalStyle.textAlign) {
         TextAlign.Center -> Alignment.Center
@@ -108,14 +125,59 @@ fun AmountText(
     val semantics = semanticsLabel?.let { label ->
         Modifier.clearAndSetSemantics { contentDescription = label }
     } ?: Modifier
-    // Auto-size needs a bounded width; fill so the Text sees the parent's max.
-    val textModifier = (if (autoSize != null) Modifier.fillMaxWidth() else Modifier).then(semantics)
+    val minFontSize = finalStyle.fontSize.takeIf { it.isSpecified }?.let {
+        (it.value * 0.35f).coerceIn(minOf(12f, it.value), it.value).sp
+    }
+    val autoSize = if (maxLines == 1 && minFontSize != null && minFontSize.value < finalStyle.fontSize.value) {
+        TextAutoSize.StepBased(minFontSize = minFontSize, maxFontSize = finalStyle.fontSize)
+    } else null
 
+    if (maxLines == 1 && minFontSize != null && styledText.length >= 12) {
+        val measurer = rememberTextMeasurer()
+        val minimumStyle = finalStyle.scaledBy(minFontSize.value / finalStyle.fontSize.value)
+        BoxWithConstraints(modifier = modifier, contentAlignment = contentAlignment) {
+            val widthAtMinimum = measurer.measure(
+                styledText,
+                minimumStyle,
+                maxLines = 1,
+                softWrap = false,
+            ).size.width
+            val width = with(LocalDensity.current) { maxWidth.toPx() }
+            if (widthAtMinimum > width) {
+                Text(
+                    text = styledText,
+                    style = minimumStyle,
+                    modifier = Modifier.horizontalScroll(rememberScrollState()).then(semantics),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            } else {
+                AnimatedAmountText(text, styledText, finalStyle, semantics, contentAlignment, animated, rollDigits, maxLines, overflow, autoSize)
+            }
+        }
+    } else {
+        AnimatedAmountText(text, styledText, finalStyle, modifier.then(semantics), contentAlignment, animated, rollDigits, maxLines, overflow, autoSize)
+    }
+}
+
+@Composable
+private fun AnimatedAmountText(
+    text: String,
+    styledText: AnnotatedString,
+    finalStyle: TextStyle,
+    modifier: Modifier,
+    contentAlignment: Alignment,
+    animated: Boolean,
+    rollDigits: Boolean,
+    maxLines: Int,
+    overflow: TextOverflow,
+    autoSize: TextAutoSize?,
+) {
     if (rollDigits && !rememberReducedMotion()) {
         RollingAmountText(
             text = styledText,
             style = finalStyle,
-            modifier = modifier.then(textModifier),
+            modifier = modifier,
             maxLines = maxLines,
             overflow = overflow,
             autoSize = autoSize,
@@ -126,8 +188,9 @@ fun AmountText(
         Text(
             text = styledText,
             style = finalStyle,
-            modifier = modifier.then(textModifier),
+            modifier = modifier,
             maxLines = maxLines,
+            softWrap = maxLines != 1,
             overflow = overflow,
             autoSize = autoSize,
         )
@@ -160,8 +223,8 @@ fun AmountText(
         Text(
             text = styled,
             style = finalStyle,
-            modifier = textModifier,
             maxLines = maxLines,
+            softWrap = maxLines != 1,
             overflow = overflow,
             autoSize = autoSize,
         )

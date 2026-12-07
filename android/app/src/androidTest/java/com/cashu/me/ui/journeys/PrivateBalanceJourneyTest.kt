@@ -37,7 +37,6 @@ class PrivateBalanceJourneyTest {
         enableUsd(app)
 
         robot.awaitTag(UiTestTags.WalletScreen)
-            .tapDescription("Balance: 500 sats")
             .tapDescription("Balance: \$0.50")
             .awaitDescription(HomeBalanceCycle.HiddenLabel)
         assertTrue(SettingsStore(ApplicationProvider.getApplicationContext()).hideBalances)
@@ -67,11 +66,10 @@ class PrivateBalanceJourneyTest {
 
         robot.pressSystemBack().tapText("Wallet")
             .tapDescription(HomeBalanceCycle.HiddenLabel)
-            .awaitDescription("Balance: 500 sats")
+            .awaitDescription("Balance: \$0.50")
         val store = SettingsStore(ApplicationProvider.getApplicationContext())
         assertFalse(store.hideBalances)
-        // Leaving private lands on bitcoin, not on the fiat it was entered from.
-        assertEquals(AmountDisplayPrimary.Sats.rawValue, store.homeBalancePrimary)
+        assertEquals(AmountDisplayPrimary.Fiat.rawValue, store.homeBalancePrimary)
     }
 
     @Test fun withoutFiatTheBalanceTogglesBetweenBitcoinAndPrivate() {
@@ -80,7 +78,7 @@ class PrivateBalanceJourneyTest {
         compose.onNode(hasClickLabel("Hide balance")).assertExists()
         robot.tapDescription("Balance: 500 sats")
             .awaitDescription(HomeBalanceCycle.HiddenLabel)
-        compose.onNode(hasClickLabel("Show balance in sats")).assertExists()
+        compose.onNode(hasClickLabel("Show balance")).assertExists()
         robot.tapDescription(HomeBalanceCycle.HiddenLabel)
             .awaitDescription("Balance: 500 sats")
     }

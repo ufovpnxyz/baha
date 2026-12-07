@@ -84,8 +84,9 @@ class TransactionTechnicalDetailsTest {
         assertEquals("Lightning (BOLT11)", sections.row("Method")?.value)
         assertEquals("Mint quote", sections.row("Type")?.value)
         assertEquals("Issued", sections.row("State")?.value)
-        assertEquals("21 sat", sections.row("Amount")?.value)
-        assertEquals("0 sat", sections.row("Fee")?.value)
+        assertEquals("₿21", sections.row("Amount")?.value)
+        assertEquals("21 sat", sections.row("Amount")?.fullValue)
+        assertEquals("₿0", sections.row("Fee")?.value)
         assertEquals("https://mint.example.com", sections.row("Mint")?.value)
         assertEquals("2026-09-21T14:13:20Z", sections.row("Date")?.fullValue)
         assertEquals(proof, sections.row("Payment Proof")?.fullValue)
@@ -119,8 +120,8 @@ class TransactionTechnicalDetailsTest {
 
         assertEquals("Lightning (BOLT12)", sections.row("Method")?.value)
         assertEquals("Never", sections.row("Expiry")?.value)
-        assertEquals("42 sat", sections.row("Amount paid")?.value)
-        assertEquals("21 sat", sections.row("Amount issued")?.value)
+        assertEquals("₿42", sections.row("Amount paid")?.value)
+        assertEquals("₿21", sections.row("Amount issued")?.value)
         assertNull(sections.row("Last updated"))
         assertEquals(
             "Never",
@@ -147,8 +148,8 @@ class TransactionTechnicalDetailsTest {
         assertEquals("On-chain", sections.row("Method")?.value)
         assertEquals("Pending", sections.row("Status")?.value)
         assertEquals("Payment confirmed on-chain (45 confirmations)", sections.row("Status detail")?.value)
-        assertEquals("300,000 sat", sections.row("Amount paid")?.value)
-        assertEquals("0 sat", sections.row("Amount issued")?.value)
+        assertEquals("₿300,000", sections.row("Amount paid")?.value)
+        assertEquals("₿0", sections.row("Amount issued")?.value)
         assertEquals("Never", sections.row("Expiry")?.value)
         assertEquals(listOf("Transaction ID"), sections.labels("Payment"))
         assertEquals(proof, sections.row("Transaction ID")?.fullValue)
@@ -206,8 +207,8 @@ class TransactionTechnicalDetailsTest {
             listOf("Quote ID", "Type", "Request", "State", "Quote amount", "Fee reserve", "Expiry"),
             sections.labels("Quote"),
         )
-        assertEquals("2 sat", sections.row("Fee")?.value)
-        assertEquals("4 sat", sections.row("Fee reserve")?.value)
+        assertEquals("₿2", sections.row("Fee")?.value)
+        assertEquals("₿4", sections.row("Fee reserve")?.value)
         assertEquals(proof, sections.row("Payment Proof")?.fullValue)
     }
 
@@ -299,9 +300,9 @@ class TransactionTechnicalDetailsTest {
         assertEquals("offer-intent", sections.row("ID")?.fullValue)
         assertEquals("Lightning (BOLT12)", sections.row("Method")?.value)
         assertEquals("Any", sections.row("Amount")?.value)
-        assertEquals("55 sat", sections.row("Total received")?.value)
-        assertEquals("55 sat", sections.row("Amount issued")?.value)
-        assertEquals("100 sat", sections.row("Amount paid")?.value)
+        assertEquals("₿55", sections.row("Total received")?.value)
+        assertEquals("₿55", sections.row("Amount issued")?.value)
+        assertEquals("₿100", sections.row("Amount paid")?.value)
         assertEquals("offer-quote", sections.row("Quote ID")?.fullValue)
         assertEquals("https://mint.example.com", sections.row("Mint")?.value)
         val copied = TransactionTechnicalDetails.copyAllText(sections)

@@ -1,5 +1,8 @@
 package com.cashu.me.ui.settings
 
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import com.cashu.me.Core.Wallet.ActionErrorMessages
@@ -72,10 +75,10 @@ fun AdvancedKeysScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Advanced Keys", style = MaterialTheme.typography.titleMedium) },
+                title = { Text(stringResource(R.string.ui_advanced_keys), style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                        ToolbarIcon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = bahaString(R.string.ui_back))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -91,7 +94,7 @@ fun AdvancedKeysScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             NavRow(
-                title = "Generate a key",
+                title = bahaString(R.string.ui_generate_a_key),
                 leadingIcon = Icons.Outlined.AddCircleOutline,
                 showChevron = false,
                 onClick = {
@@ -103,7 +106,7 @@ fun AdvancedKeysScreen(
                 },
             )
             NavRow(
-                title = "Import a key",
+                title = bahaString(R.string.ui_import_a_key),
                 leadingIcon = Icons.Outlined.FileDownload,
                 showChevron = false,
                 onClick = {
@@ -130,7 +133,7 @@ fun AdvancedKeysScreen(
                 )
             } else {
                 Spacer(Modifier.height(CashuTheme.spacing.default))
-                SectionHeader("Device keys")
+                SectionHeader(stringResource(R.string.ui_device_keys))
                 // Key generation/import/removal animates the list resize (iOS
                 // .animation(value: settings.p2pkKeys) parity).
                 Column(
@@ -212,9 +215,9 @@ internal fun ImportP2PKSheet(
                 .padding(bottom = CashuTheme.spacing.section),
             verticalArrangement = Arrangement.spacedBy(CashuTheme.spacing.section),
         ) {
-            SheetHeader(title = "Import a key")
+            SheetHeader(title = bahaString(R.string.ui_import_a_key))
             Text(
-                "Paste the key's nsec. It will live only on this device, not in your seed backup.",
+                stringResource(R.string.ui_paste_the_key_s_nsec_it_will_live_only_on_this_device_not_in_your),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -228,7 +231,7 @@ internal fun ImportP2PKSheet(
                 supportingText = inputError,
             )
             PrimaryButton(
-                text = "Import key",
+                text = bahaString(R.string.ui_import_key),
                 enabled = input.isNotBlank(),
                 onClick = {
                     val trimmed = input.trim()

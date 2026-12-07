@@ -1,6 +1,7 @@
 package com.cashu.me.ui.settings
 
-import androidx.compose.foundation.clickable
+import com.cashu.me.R
+import com.cashu.me.Core.bahaString
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CurrencyBitcoin
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.cashu.me.ui.components.AmountText
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -29,19 +30,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import java.text.NumberFormat
-import java.util.Currency
-import java.util.Locale
+import androidx.compose.ui.res.stringResource
+import com.cashu.me.Core.AmountFormatter
+import com.cashu.me.Core.RialCurrency
+import com.cashu.me.Core.PriceSource
 import com.cashu.me.Core.PriceService
 import com.cashu.me.Core.SettingsManager
 import com.cashu.me.ui.components.FlowSheetTitle
+import com.cashu.me.ui.components.SettingsPickerRow
 import com.cashu.me.ui.components.CashuModalBottomSheet
 import com.cashu.me.ui.components.rememberSheetDismissAction
 import com.cashu.me.ui.components.formatRelativeRecency
 import com.cashu.me.ui.theme.CashuTheme
 import com.cashu.me.ui.theme.withMonoDigits
 
-private val CheckSize = 20.dp
 private val ProgressSize = 16.dp
 
 /**
@@ -68,12 +70,12 @@ fun CurrencyPickerSheet(
         sheetGesturesEnabled = !dismiss.isDismissing,
     ) {
         Column(modifier = Modifier.navigationBarsPadding()) {
-            FlowSheetTitle(title = "Currency")
+            FlowSheetTitle(title = bahaString(R.string.ui_currency))
             LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
                 item("off") {
-                    CurrencyRow(
-                        title = "Off",
-                        subtitle = "Sats only",
+                    SettingsPickerRow(
+                        title = stringResource(R.string.ui_sats_only),
+                        subtitle = null,
                         selected = !fiatOn,
                         leading = {
                             Icon(
@@ -93,13 +95,13 @@ fun CurrencyPickerSheet(
                     )
                 }
                 items(SettingsManager.supportedFiatCurrencies, key = { it }) { code ->
-                    CurrencyRow(
-                        title = code,
-                        subtitle = currencyDisplayName(code),
+                    SettingsPickerRow(
+                        title = stringResource(if (code == RialCurrency) R.string.baha_rial else R.string.baha_dollar),
+                        subtitle = code,
                         selected = fiatOn && settings.bitcoinPriceCurrency == code,
                         leading = {
                             Text(
-                                text = currencySymbol(code),
+                                text = if (code == RialCurrency) "﷼" else "$",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -127,28 +129,49 @@ fun CurrencyPickerSheet(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "BTC Price",
+                            text = bahaString(R.string.ui_btc_price),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Text(
-                            text = if (price.btcPrice > 0) {
-                                formatBtcPrice(price.btcPrice, price.currencyCode)
-                            } else {
-                                "Loading…"
+                        AmountText(
+                            text = when {
+                                price.displayPrice(settings.bitcoinPriceCurrency) != null ->
+                                    AmountFormatter().formatBitcoinPrice(price.btcPrice, price.currencyCode)
+                                price.errorMessage != null -> stringResource(R.string.baha_price_unavailable)
+                                else -> stringResource(R.string.ui_loading)
                             },
                             style = MaterialTheme.typography.bodyLarge.withMonoDigits(),
                             color = MaterialTheme.colorScheme.onSurface,
                         )
-                    }
-                    val lastUpdated = price.lastUpdatedEpochMillis
-                    if (lastUpdated != null && price.btcPrice > 0) {
+                        val source = when (price.source) {
+                            PriceSource.Nobitex -> stringResource(R.string.baha_nobitex)
+                            PriceSource.Coinbase -> "Coinbase"
+                            PriceSource.Kraken -> "Kraken"
+                            null -> if (settings.bitcoinPriceCurrency == RialCurrency) {
+                                stringResource(R.string.baha_nobitex)
+                            } else {
+                                "Coinbase / Kraken"
+                            }
+                        }
                         Text(
-                            text = "Updated ${formatRelativeRecency(lastUpdated)}",
+                            text = stringResource(R.string.baha_price_source, source),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Spacer(Modifier.size(CashuTheme.spacing.comfortable))
+                        val timestamp = price.lastUpdatedEpochMillis
+                        if (timestamp != null && price.btcPrice > 0) {
+                            val recency = formatRelativeRecency(timestamp)
+                            val text = if (price.errorMessage != null || price.entryPrice(settings.bitcoinPriceCurrency) == null) {
+                                "${stringResource(R.string.baha_price_stale)} · $recency"
+                            } else {
+                                stringResource(R.string.baha_price_updated, recency)
+                            }
+                            Text(
+                                text = text,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     if (price.isFetching) {
                         LoadingIndicator(
@@ -159,7 +182,7 @@ fun CurrencyPickerSheet(
                         IconButton(onClick = priceService::refresh) {
                             Icon(
                                 imageVector = Icons.Outlined.Refresh,
-                                contentDescription = "Refresh price",
+                                contentDescription = bahaString(R.string.ui_refresh_price),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -169,62 +192,4 @@ fun CurrencyPickerSheet(
             Spacer(Modifier.height(CashuTheme.spacing.snug))
         }
     }
-}
-
-@Composable
-private fun CurrencyRow(
-    title: String,
-    subtitle: String?,
-    selected: Boolean,
-    leading: @Composable () -> Unit,
-    onClick: () -> Unit,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(
-                horizontal = CashuTheme.spacing.section,
-                vertical = CashuTheme.spacing.default,
-            ),
-    ) {
-        leading()
-        Spacer(Modifier.size(CashuTheme.spacing.comfortable))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            if (subtitle != null && !subtitle.equals(title, ignoreCase = true)) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (selected) {
-            Icon(
-                imageVector = Icons.Filled.Check,
-                contentDescription = "Selected",
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(CheckSize),
-            )
-        }
-    }
-}
-
-private fun currencyDisplayName(code: String): String? =
-    runCatching { Currency.getInstance(code).getDisplayName(Locale.getDefault()) }.getOrNull()
-
-private fun currencySymbol(code: String): String =
-    runCatching { Currency.getInstance(code).symbol }.getOrDefault(code)
-
-private fun formatBtcPrice(price: Double, currencyCode: String): String {
-    val formatter = NumberFormat.getCurrencyInstance(Locale.getDefault())
-    runCatching { formatter.currency = Currency.getInstance(currencyCode) }
-    formatter.maximumFractionDigits = 0
-    return formatter.format(price)
 }
